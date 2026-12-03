@@ -1,4 +1,4 @@
-# IPTV Desktop 1.1.0
+# IPTV Desktop 1.1.5
 
 Live TV, movies and series on the computer — the same TV style as the
 Android IPTV app, for **Windows first** (Linux later from the same code).
@@ -11,7 +11,7 @@ Source and Windows releases are hosted on GitHub.
   Categories, search, favorites, and custom M3U playlists are supported.
   HLS and raw MPEG-TS play with hls.js and mpegts.js. YouTube live
   channel feeds use the embedded player. Sports includes A Sports HD, Geo Super, PTV Sports HD and Ten Sports Pakistan.
-- **Movies / Series** — the same MovieBox source as the Android app:
+- **Movies / Series** — Home, Movies, TV Shows, and Genres browsing with cached results and newest-first cards; the same MovieBox source as the Android app:
   visitor login + HMAC-MD5 signed mobile API (search, details, seasons),
   playable MP4s from `resourceDetectors` / `play-info/v2` and the website
   H5 endpoint (the proven path for titles like The Body [Hindi]),

@@ -1,62 +1,90 @@
 #EXTM3U
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/green-entertainment.webp" tvg-id="tamasha:green-entertainment",Green Entertainment
+tamasha://green-entertainment
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/geo-entertainment-live.webp" tvg-id="tamasha:geo-entertainment-live" iptv-tamasha="geo-entertainment-live" iptv-tamasha-primary="0" iptv-fallback="tamasha://geo-entertainment-live",Geo Entertainment
+http://175.107.244.52:4456/play/a06h/index.m3u8
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/hum-tv-live.webp" tvg-id="tamasha:hum-tv-live",Hum TV
+tamasha://hum-tv-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/ary-digital-live.webp" tvg-id="tamasha:ary-digital-live",ARY Digital
+tamasha://ary-digital-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/aan-tv.webp" tvg-id="tamasha:aan-tv",Aan TV
+tamasha://aan-tv
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/a-plus-live.webp" tvg-id="tamasha:a-plus-live",A Plus
+tamasha://a-plus-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/aur-life-hd.webp" tvg-id="tamasha:aur-life-hd",Aur Life HD
+tamasha://aur-life-hd
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/LTN-Family-live.webp" tvg-id="tamasha:LTN-Family-live",LTN Family
+tamasha://LTN-Family-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/aaj-entertainment-live.webp" tvg-id="tamasha:aaj-entertainment-live",Aaj Entertainment
+tamasha://aaj-entertainment-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/inplus-pakistan.webp" tvg-id="tamasha:inplus-pakistan",InPlus Pakistan
+tamasha://inplus-pakistan
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/ary-zindagi-live.webp" tvg-id="tamasha:ary-zindagi-live",ARY Zindagi
+tamasha://ary-zindagi-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/express-entertainment-live.webp" tvg-id="tamasha:express-entertainment-live",Express Entertainment
+tamasha://express-entertainment-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/hum-sitaray-live.webp" tvg-id="tamasha:hum-sitaray-live",Hum Sitaray
+tamasha://hum-sitaray-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/ptv-home.webp" tvg-id="tamasha:ptv-home",PTV Home
+tamasha://ptv-home
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/ary-news.webp" tvg-id="tamasha:ary-news",ARY News
+tamasha://ary-news
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/tamasha-women.webp" tvg-id="tamasha:tamasha-women",Tamasha Women
+tamasha://tamasha-women
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/tamasha-life-hd.webp" tvg-id="tamasha:tamasha-life-hd",Tamasha Life HD
+tamasha://tamasha-life-hd
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/paigham-tv.webp" tvg-id="tamasha:paigham-tv",Paigham TV
+tamasha://paigham-tv
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/geo-news-live.webp" tvg-id="tamasha:geo-news-live",Geo News
+tamasha://geo-news-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/discovery-channel-live.webp" tvg-id="tamasha:discovery-channel-live",Discovery Channel
+tamasha://discovery-channel-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/minimax.webp" tvg-id="tamasha:minimax",Minimax
+tamasha://minimax
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/tv-one-live.webp" tvg-id="tamasha:tv-one-live",TV One
+tamasha://tv-one-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/madani-channel-live.webp" tvg-id="tamasha:madani-channel-live",Madani Channel
+tamasha://madani-channel-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/baby-tv-live.webp" tvg-id="tamasha:baby-tv-live",Baby TV
+tamasha://baby-tv-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/discover-pakistan-live.webp" tvg-id="tamasha:discover-pakistan-live",Discover Pakistan
+tamasha://discover-pakistan-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/animal-planet.webp" tvg-id="tamasha:animal-planet",Animal Planet
+tamasha://animal-planet
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/a1-tv-live.webp" tvg-id="tamasha:a1-tv-live",A1 TV
+tamasha://a1-tv-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/play-tv-live.webp" tvg-id="tamasha:play-tv-live",Play TV
+tamasha://play-tv-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/8xm-live.webp" tvg-id="tamasha:8xm-live",8XM
+tamasha://8xm-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/jalwa-tv-live.webp" tvg-id="tamasha:jalwa-tv-live",Jalwa TV
+tamasha://jalwa-tv-live
 #EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://yt3.ggpht.com/q9ws610ItGBIJYqXxI2tYmVOeEO0JKATBBZPGS19lUheJfKrPdkEInElqjGL-ZCQneVzSJgYpg=s176-c-k-c0x00ffffff-no-rj-mo",MUN TV
 http://103.86.132.58:9981/stream/channelid/1072161365
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/uu0UJme.png",A Plus
-https://cdn4.mjunoon.tv:8087/streamtest/118H/chunks.m3u8
 #EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="pan" tvg-logo="https://i.imgur.com/ICSA4W6.png",Apna Channel
-https://cdn4.mjunoon.tv:8087/streamtest/134H/chunks.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://yt3.googleusercontent.com/ytc/AIdro_k3vC3CiYp-MhUm9ALQXV0BhpEU5gE_k_EETyGjR_FVYQ=s176-c-k-c0x00ffffff-no-rj-mo",Hum Sitaray
-https://live.msnetworks.net/hum-sitaray/master.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://yt3.ggpht.com/DtPjYiYQmNE3qGko36l8Oxy31GGjN3TnsG4l0j2w8MzTOwsCqVoSdolIJhCZZF9b7kp_9LYk=s176-c-k-c0x00ffffff-no-rj-mo",InPlus Pakistan
-https://live.msnetworks.net/in-plus/master.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/n4CenYn.png",LTN Family
-https://cdn4.mjunoon.tv:8087/streamtest/158-2M/chunks.m3u8
+tamasha://apna-tv-live
 #EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://yt3.ggpht.com/HblhpAEvRtA5WFNvGYhSA-mNc3WHbgO_GrGRHQ3PyVeTKl46ZTjTb8UNDFfG3blulO3GVr7VWLQ=s176-c-k-c0x00ffffff-no-rj-mo",M Entertainment
 https://cdn.rabta.stream/ME/index.m3u8
 #EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://yt3.ggpht.com/1nVeYLxEc6eOQ_2lelK6KkiMha0basRiJBqzaUT61Hq7GqRN8nQxoouxfEBWr9b-YxPmF3YEpQ=s176-c-k-c0x00ffffff-no-rj-mo",PTV Global
 https://live.msnetworks.net/ptv-global/master.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://yt3.ggpht.com/TWkHM8hnfp7URbHIuiwLHXJOE1FhtygWKQokbSmnNhyiAjQYp0zFHlHLw5ygRvXC_rSHIH_t4Q=s176-c-k-c0x00ffffff-no-rj-mo",PTV Home
-https://live.msnetworks.net/ptv-home/master.m3u8
 #EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/BnNNDrE.png",Play Entertainment
 https://cdn4.mjunoon.tv:8087/streamtest/105H/chunks.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/Xn3XxMY.png",TV One
-https://cdn4.mjunoon.tv:8087/streamtest/129H/chunks.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Aan_TV.png/250px-Aan_TV.png",Aan TV
-https://live.msnetworks.net/aan-tv/master.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Ary_Digital_Logo.png/250px-Ary_Digital_Logo.png",ARY Digital
-https://live.msnetworks.net/ary-digital/master.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/rgHbb8W.png",Express Entertainment
-https://live.msnetworks.net/express-ent/master.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Green_Entertainment.jpg/250px-Green_Entertainment.jpg",Green Entertainment
-https://live.msnetworks.net/green-tv/master.m3u8
-#EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="https://upload.wikimedia.org/wikipedia/en/9/93/24_News_HD_Logo.png",24 News HD
-https://live.msnetworks.net/24-news/master.m3u8
-#EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/GEO_News_logo_in_Urdu.png/250px-GEO_News_logo_in_Urdu.png",Geo News
-https://live.msnetworks.net/geo-news/master.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.ibb.co/Kc0xHyBb/8XM-Logo.png",8XM
-https://vodzong.mjunoon.tv:8087/streamtest/8XM-131/playlist.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/GfWLn3O.jpg",aurLife HD
-https://live.msnetworks.net/aur-life/master.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/eajSRFo.png",Bol Entertainment HD
-https://vodzong.mjunoon.tv:8087/streamtest/Channel5-159-4/playlist.m3u8
-#EXTINF:-1 group-title="Kids" tvg-country="PK" tvg-language="urd" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Cartoon_Network_2010_logo.svg/960px-Cartoon_Network_2010_logo.svg.png",Cartoon Network (Pakistan)
-https://vodzong.mjunoon.tv:8087/streamtest/cartoon-network-87/live/87H/chunks.m3u8
+#EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/channel-24-live.webp",24 News HD
+tamasha://channel-24-live
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/bol-entertainment-live.webp",Bol Entertainment HD
+tamasha://bol-entertainment-live
+#EXTINF:-1 group-title="Kids" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/cartoon-network-live.webp",Cartoon Network (Pakistan)
+tamasha://cartoon-network-live
 #EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/1PbtW0y.png",Dunya News
 https://imob.dunyanews.tv/livehd/ngrp:dunyalivehd_2_all/playlist.m3u8
 #EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd;pan" tvg-logo="https://i.imgur.com/2TqlNsI.png",Falak TV
 https://falak.rst.ae/index.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.ibb.co/Tx4GfKT5/Hum-TV-HD.png",Hum TV
-https://g4wlkwx8l23a-hls-live.5centscdn.com/HUM/271ddf829afeece44d8732757fba1a66.sdp/playlist_dvr.m3u8
 #EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/bQfQeEA.jpeg",Lahore News
 https://vcdn.dunyanews.tv/lahorelive/ngrp:lnews_1_all/playlist.m3u8
 #EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="https://mnews.pk/wp-content/uploads/2025/10/mnews-logo-news.png",M News
 https://cdn.rabta.stream/M-News/index.m3u8
-#EXTINF:-1 group-title="Islamic" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/MitLeCJ.png",Madani Channel Urdu
-https://streaming.madanichannel.tv/static/streaming-playlists/hls/b9790f10-cb0d-4e30-82bf-84a756234e58/master.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://papaji.freetvindia.com/media/1655_FreeTV_Paigam.png",Paigham Television
-https://samitaorigin.tangotv.in/PAIGAMTV/SAMITAORIGIN/index.m3u8
-#EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/yYMh3JJ.png",Such TV
-https://video.primexsports.com/suchnews/live/playlist.m3u8
+#EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/such-tv-live.webp",Such TV
+tamasha://such-tv-live
 #EXTINF:-1 group-title="Music" tvg-country="IN" tvg-language="hin" tvg-logo="https://i.imgur.com/hytapio.png",B4U Music
 https://amg00877-b4unew-amg00877c3-xiaomi-in-5474.playouts.now.amagi.tv/720p/index.m3u8
 #EXTINF:-1 group-title="Music" tvg-country="IN" tvg-language="hin" tvg-logo="https://yt3.googleusercontent.com/ytc/AIdro_m0l3XpbYRqQc9TuuxeQt95r3Rmftxsvy5viy2X7F-16Q=s176-c-k-c0x00ffffff-no-rj-mo",Balle Balle HD
@@ -81,36 +109,28 @@ https://samitaorigin.tangotv.in/PUNJABIMUSICHD/SAMITAORIGIN/index.m3u8
 https://plus.gigabitcdn.net/live-stream/apna-punjab-H3sE/playlist.m3u8
 #EXTINF:-1 group-title="General" tvg-country="CA" tvg-language="pan" tvg-logo="https://i.imgur.com/ArRZRM3.png",Gaunda Punjab TV
 http://cdn6.live247stream.com/gaundapunjab/tv/playlist.m3u8
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://yt3.googleusercontent.com/inqG4jvFhbFI9jB8IBzmCmct8fcsfeKFwMGAqg-TIi7Ogid0DC-IgM4o6p9ZUW3zhd7AsQ6AomU=s176-c-k-c0x00ffffff-no-rj",ARUJ TV
-http://103.86.132.58:9981/stream/channelid/1391980280
+#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/aruj-live.webp",ARUJ TV
+tamasha://aruj-live
 #EXTINF:-1 group-title="General" tvg-country="MY" tvg-language="pan" tvg-logo="https://i.imgur.com/V2jREQ5.png",Okey
 https://d25tgymtnqzu8s.cloudfront.net/smil:okey/playlist.m3u8?id=3
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/IJH47fJ.png",Discover Pakistan
-http://116.90.120.149:8000/play/a0s8/index.m3u8
+#EXTINF:-1 group-title="Music" tvg-country="IN" tvg-language="pan" tvg-logo="assets/logos/tabbar-hits.webp",Tabbar Hits
+https://livingindiaottlive.akamaized.net/tabbarhits/index.m3u8
 #EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/KHuKQQL.png",JooMusic
 https://livecdn.live247stream.com/joomusic/tv/playlist.m3u8
 #EXTINF:-1 group-title="Islamic" tvg-country="PK" tvg-language="urd" tvg-logo="https://raw.githubusercontent.com/fawazahmed0/tiger/master/peace/urdu.jpg",Peace TV Urdu
 https://dzkyvlfyge.erbvr.com/PeaceTvUrdu/index.m3u8
 #EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/eqKrL9S.png",92 News
 https://www.youtube.com/@92NewsHDtv/live
-#EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/U5BdY2g.png",City 41
-https://www.youtube.com/@City41/live
-#EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.ytimg.com/vi/KNvaWHgOBMw/hqdefault.jpg",Express News
-https://www.youtube.com/@ExpressNewspkofficial/live
-#EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://yt3.googleusercontent.com/Q8R6iHca0aGyrT71lYW15XBEKo3xeOTmxnaXXHbAmBLg83PFLITs-5k_sT-Jb4uwguVZm3D7o4c=s176-c-k-c0x00ffffff-no-rj",ARY Zindagi
-http://103.86.132.58:9981/stream/channelid/2101709770
+#EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/city41-live.webp",City 41
+tamasha://city41-live
+#EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/express-news-live.webp",Express News
+tamasha://express-news-live
 #EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://yt3.googleusercontent.com/ytc/AIdro_lt2jwFpTYjusceAsLlIE0B312SEUb4A4Du-rbN8n_STCg=s176-c-k-c0x00ffffff-no-rj",Geo Kahani
 http://175.107.244.52:4456/play/a06i
-#EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/9OroocT.png",Hum News HD
-https://live.msnetworks.net/hum-news/master.m3u8
+#EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="assets/tamasha-logos/hum-news-live.webp",Hum News HD
+tamasha://hum-news-live
 #EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://upload.wikimedia.org/wikipedia/en/b/bb/ARY_Musik_logo.png",ARY Musik
 http://103.86.132.58:9981/stream/channelid/1567867194
-#EXTINF:-1 group-title="Drama" tvg-country="PK" tvg-language="urd" tvg-logo="https://yt3.googleusercontent.com/gmRmvRYUHVbi2YnWiM_RbJtwPMkKK_WJfsWYINioLLVutKiQ5_Yf1xbGY57qGJydAY7zNuRp6Q=s176-c-k-c0x00ffffff-no-rj",Geo Entertainment
-http://175.107.244.52:4456/play/a06h/index.m3u8
-#EXTINF:-1 group-title="Drama" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/WK5Cqap.png",Aaj Entertainment
-http://175.107.244.52:4456/play/a02z
-#EXTINF:-1 group-title="Music" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/HWb5Iat.png",Jalwa TV
-http://116.90.120.149:8000/play/a0tv/index.m3u8
 #EXTINF:-1 group-title="Kids" tvg-country="IN" tvg-logo="https://dtil.tmsimg.com/assets/s159100_ld_h15_aa.png",Sony YAY!
 https://r2.amml.in/sony-yay/live.m3u8
 #EXTINF:-1 group-title="Sports" tvg-country="PK" tvg-language="urd" tvg-logo="https://upload.wikimedia.org/wikipedia/en/0/0c/A_Sports_Logo.png",A Sports HD

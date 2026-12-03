@@ -29,10 +29,15 @@ function parseM3U(text) {
     channels.push({
       name,
       url,
+      ...((attrs['iptv-tamasha'] || url.startsWith('tamasha://')) && {
+        tamasha: attrs['iptv-tamasha'] || url.slice('tamasha://'.length),
+        tamashaPrimary: attrs['iptv-tamasha-primary'] !== '0',
+      }),
       logo: attrs['tvg-logo'] || '',
       group: attrs['group-title'] || 'General',
       country: attrs['tvg-country'] || '',
       language: attrs['tvg-language'] || '',
+      ...(attrs['iptv-fallback'] && { fallbackUrl: attrs['iptv-fallback'] }),
       ...(attrs['tvg-type'] === 'unavailable' && { unavailable: true }),
       ...(attrs['tvg-type'] === 'web' && { openInBrowser: true }),
     });

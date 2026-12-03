@@ -10,6 +10,7 @@
 <div id="app">
   <header id="topbar">
     <div class="brand"><img class="brand-icon" src="../../assets/icon.png" alt="IPTV"> IPTV <span id="version" class="version"></span></div>
+    <span id="clock" class="clock"></span>
     <nav id="tabs" role="tablist">
       <button class="tab active" data-tab="tv" role="tab">Live TV</button>
       <button class="tab" data-tab="movies" role="tab">Movies &amp; Series</button>
@@ -61,13 +62,36 @@
           <input id="movieSearch" type="text" placeholder="Search movies &amp; series…" autocomplete="off">
           <button id="showDownloads" class="pill" aria-controls="downloadsView" aria-expanded="false">Downloads</button>
         </div>
+        <div id="movieTabs" class="chips movie-tabs" role="tablist" aria-label="Movies sections">
+          <button class="chip active" data-movie-tab="Home" role="tab" aria-selected="true">Home</button>
+          <button class="chip" data-movie-tab="Movies" role="tab" aria-selected="false">Movies</button>
+          <button class="chip" data-movie-tab="TV Shows" role="tab" aria-selected="false">TV Shows</button>
+          <button class="chip" data-movie-tab="Genres" role="tab" aria-selected="false">Genres</button>
+        </div>
         <div id="moviesHome">
           <div id="continueRow" class="rail hidden">
             <div class="rail-title">Continue Watching</div>
             <div id="continueList" class="rail-items"></div>
           </div>
+          <div id="favMovieRail" class="rail hidden">
+            <div class="rail-title">♥ Favorites</div>
+            <div id="favMovieList" class="rail-items"></div>
+          </div>
           <div id="movieRails"></div>
         </div>
+        <div id="movieGrid" class="movie-grid hidden"></div>
+        <div id="winSizer">
+  <button class="sw" aria-label="Resize bottom-right" title="Resize"></button>
+  <button class="e" aria-label="Resize right" title="Resize"></button>
+  <button class="s" aria-label="Resize bottom" title="Resize"></button>
+  <button class="se" aria-label="Resize bottom-right" title="Resize"></button>
+  <button class="n" aria-label="Resize top" title="Resize"></button>
+  <button class="w" aria-label="Resize left" title="Resize"></button>
+  <button class="ne" aria-label="Resize top-right" title="Resize"></button>
+  <button class="nw" aria-label="Resize bottom-left" title="Resize"></button>
+  <button class="n" aria-label="Resize top-left" title="Resize"></button>
+  <button class="s" aria-label="Resize bottom-left" title="Resize"></button>
+</div>
         <div id="movieResults" class="list hidden"></div>
         <div id="detailsView" class="details hidden"></div>
         <section id="downloadsView" class="view hidden" aria-label="Downloaded videos">

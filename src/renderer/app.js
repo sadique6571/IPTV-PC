@@ -21,6 +21,26 @@ let currentSources = []; // [{label, url}] for quality switching
 let ccTrackUrl = null;
 let ccOn = false;
 let saveTimer = 0;
+let TAMASHA_CHANNELS = [];
+
+function channelCatalogKey(name) {
+  return String(name || '').toLowerCase()
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\b(hd|sd|live|pakistan|urdu|television|tv|channel)\b/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+const TAMASHA_GENERAL_ORDER = [
+  'Green Entertainment', 'Geo Entertainment', 'Hum TV', 'ARY Digital', 'Aan TV', 'A Plus',
+  'Aur Life HD', 'LTN Family', 'Aaj Entertainment', 'InPlus Pakistan', 'ARY Zindagi',
+  'Express Entertainment', 'Hum Sitaray', 'PTV Home', 'ARY News', 'Tamasha Women',
+  'Tamasha Life HD', 'Paigham TV', 'Geo News', 'Discovery Channel', 'Minimax', 'TV One',
+  'Madani Channel', 'Baby TV', 'Discover Pakistan', 'Animal Planet', 'A1 TV', 'Play TV',
+  '8XM', 'Jalwa TV', 'MUN TV', 'Apna Channel', 'M Entertainment', 'PTV Global',
+  'Play Entertainment', 'Bol Entertainment HD', 'Falak TV', 'B4U Music', 'Balle Balle HD',
+  'Hindi Hits SD', 'Mastiii', 'Mh 1 Music', 'Music India', 'PTC Music', 'Punjabi Beats HD',
+  'Punjabi Hits', 'Punjabi Music HD', 'Tabbar Hits', 'JooMusic', 'Geo Kahani', 'ARY Musik',
+].map(channelCatalogKey);
+const TAMASHA_GENERAL_RANK = new Map(TAMASHA_GENERAL_ORDER.map((key, index) => [key, index]));
 
 // ---------- helpers ----------
 function fmt(s) {
@@ -59,10 +79,56 @@ async function loadChannels() {
       $('statusBar').textContent = `${channels.length} channels loaded`;
     }
   }
+  try {
+    const list = await window.api.tamashaChannels();
+    if (Array.isArray(list)) TAMASHA_CHANNELS = list;
+  } catch (_) { TAMASHA_CHANNELS = []; }
+  let tamashaFallbacks = {};
+  try { tamashaFallbacks = await window.api.tamashaFallbacks() || {}; } catch (_) {}
+  const tamashaBySlug = new Map(TAMASHA_CHANNELS.map(item => [item.slug, item]));
+  // The selected 30 channels use Tamasha as primary. Other verified M3U
+  // channels remain available, and the replaced original URLs stay in the
+  // fallback map for automatic recovery.
+  for (const channel of channels) {
+    const backup = tamashaFallbacks[channelCatalogKey(channel.name)];
+    if (channel.tamasha && channel.tamashaPrimary === false) {
+      channel.fallbackUrl = 'tamasha://' + channel.tamasha;
+    } else if (channel.tamasha && backup) channel.fallbackUrl = backup;
+    const provider = channel.tamasha && tamashaBySlug.get(channel.tamasha);
+    if (provider && provider.free === '0') channel.tamashaPremium = true;
+  }
+  const knownNames = new Set(channels.map(channel => channelCatalogKey(channel.name)));
+  for (const event of await window.api.cricketEvents()) {
+    channels.push({ name: event.name, url: 'tamasha://' + event.slug,
+      logo: '../../assets/' + (event.logo || 'tamasha-logos/cricket.webp'), group: 'Cricket Events',
+      tamasha: event.slug, cricketEvent: true });
+  }
+  for (const t of TAMASHA_CHANNELS) {
+    const key = channelCatalogKey(t.name);
+    if (!key || key === 'setentertainment' || knownNames.has(key)) continue;
+    channels.push({ name: t.name, url: 'tamasha://' + t.slug,
+      logo: t.logo ? '../../assets/' + t.logo : '', group: inferTamashaGroup(t.name), country: 'PK',
+      tamasha: t.slug, tamashaPremium: t.free === '0',
+      ...(tamashaFallbacks[channelCatalogKey(t.name)] ? { fallbackUrl: tamashaFallbacks[channelCatalogKey(t.name)] } : {}) });
+    knownNames.add(key);
+  }
+  // Keep Tamasha-backed channels at the top of the main All list. Events
+  // remain inside their own category and legacy-only channels follow.
+  channels = channels.filter(channel => channel.tamasha && !channel.cricketEvent)
+    .concat(channels.filter(channel => channel.cricketEvent), channels.filter(channel => !channel.tamasha));
   defaultChannels = channels.slice();
   channels = applySavedOrder(channels);
   buildCategoryChips();
   applyChannelFilter();
+}
+function inferTamashaGroup(name) {
+  const text = String(name || '').toLowerCase();
+  if (/news|takk|samaa|dunya|cnn|bbc news/.test(text)) return 'News';
+  if (/cartoon|kids|baby tv|minimax/.test(text)) return 'Kids';
+  if (/music|8xm|jalwa|rang/.test(text)) return 'Music';
+  if (/cricket|sports|champion/.test(text)) return 'Sports';
+  if (/quran|sunnah|madani|paigham/.test(text)) return 'Islamic';
+  return 'General';
 }
 
 // ---------- channel order (v1.0.3) ----------
@@ -163,11 +229,17 @@ function isFav(ch) { return state.favorites.includes(ch.url); }
 function applyChannelFilter(keepFocusUrl) {
   const q = $('tvSearch').value.trim().toLowerCase();
   filtered = channels.filter((c) => {
+    if (c.cricketEvent && activeCategory !== 'Cricket Events') return false;
     if (activeCategory === '★ Favorites') { if (!isFav(c)) return false; }
     else if (activeCategory !== 'All' && normGroup(c.group) !== activeCategory) return false;
     if (q && !c.name.toLowerCase().includes(q)) return false;
     return true;
   });
+  if (activeCategory === 'All' || activeCategory === 'General') {
+    filtered.sort((a, b) =>
+      (TAMASHA_GENERAL_RANK.get(channelCatalogKey(a.name)) ?? Number.MAX_SAFE_INTEGER) -
+      (TAMASHA_GENERAL_RANK.get(channelCatalogKey(b.name)) ?? Number.MAX_SAFE_INTEGER));
+  }
   // After a manual move/sort, keep the focus on the moved channel
   // instead of jumping back to the top of the list.
   focusIndex = keepFocusUrl
@@ -387,6 +459,7 @@ function attachSource(url, options = {}) {
           try { hls.recoverMediaError(); } catch (_) {}
           toast('Dobara koshish ho rahi hai…');
         } else {
+          if (fallbackTamashaChannel(current && current.channel, 'Tamasha stream fail hua; backup source try ho raha hai…')) return;
           toast('Stream error: ' + (data.details || 'playback failed'));
         }
         return;
@@ -411,10 +484,12 @@ function attachSource(url, options = {}) {
           return;
         }
         // Retries exhausted — only now show the dead error.
+        if (fallbackTamashaChannel(current && current.channel, 'Tamasha stream fail hua; backup source try ho raha hai…')) return;
         toast('Stream error: ' + (data.details || 'playback failed'));
         return;
       }
       // Other fatal types (KEY_SYSTEM_ERROR etc.): nothing safe to retry.
+      if (fallbackTamashaChannel(current && current.channel, 'Tamasha stream fail hua; backup source try ho raha hai…')) return;
       toast('Stream error: ' + (data.details || 'playback failed'));
     });
   } else if (isMp4 || options.local) {
@@ -587,6 +662,7 @@ function handleMp4NoFrames(url) {
 }
 function playSource(url, opts) {
   opts = opts || {};
+  clearTamashaWatchdog();
   cancelLiveBuffer();
   // A fresh explicit play gets a fresh transcode attempt (a transient
   // ffmpeg failure must not stay sticky for the channel).
@@ -614,7 +690,13 @@ function playSource(url, opts) {
   updateUpNext();
 }
 function playChannel(ch) {
+  clearTamashaWatchdog();
   moviePlayRequest++;
+  if (ch) ch.fallbackTried = false;
+  if (ch.tamasha || ch.url.startsWith('tamasha://')) {
+    playTamashaChannel(ch);
+    return;
+  }
   const web = ch.unavailable || ch.openInBrowser ? {} : parseYouTubeSource(ch.url);
   if (web) {
     playWebChannel(ch, web);
@@ -629,6 +711,111 @@ function playChannel(ch) {
     sources: [{ label: 'Auto', url: ch.url }],
   });
   $('statusBar').textContent = 'Playing: ' + ch.name;
+}
+
+async function playTamashaChannel(ch) {
+  const request = moviePlayRequest;
+  if (ch.tamashaPremium) {
+    const msg = 'Tamasha subscription chahiye — ' + ch.name + ' Premium hai';
+    if (fallbackTamashaChannel(ch, msg + '; backup source try ho raha hai…')) return;
+    $('statusBar').textContent = ch.name + ' - ' + msg;
+    toast(msg, 5000);
+    return;
+  }
+  if (ch.tamashaPrimary === false) {
+    const idx = channels.indexOf(ch);
+    window.api.setMediaHeaders(null);
+    playSource(ch.url, {
+      title: ch.name,
+      meta: { kind: 'tv', channel: ch, channelIndex: idx },
+      sources: [{ label: '720p primary', url: ch.url }],
+    });
+    $('statusBar').textContent = 'Playing: ' + ch.name + ' (720p primary)';
+    armTamashaWatchdog(ch, request);
+    return;
+  }
+  $('statusBar').textContent = 'Tamasha: ' + ch.name + ' load ho raha hai…';
+  try {
+    const result = await window.api.tamashaResolve(ch.tamasha || ch.url.slice('tamasha://'.length));
+    if (request !== moviePlayRequest) return;
+    if (!result || !result.url) throw new Error('Tamasha: no stream URL');
+    const idx = channels.indexOf(ch);
+    window.api.setMediaHeaders(null);
+    playSource(result.url, {
+      title: ch.name,
+      meta: { kind: 'tv', channel: ch, channelIndex: idx },
+      sources: [{ label: 'Auto', url: result.url }],
+    });
+    $('statusBar').textContent = 'Playing: ' + ch.name + ' (Tamasha)';
+    armTamashaWatchdog(ch, request);
+  } catch (e) {
+    if (request !== moviePlayRequest) return;
+    if (fallbackTamashaChannel(ch, 'Tamasha source nahi chala; backup source try ho raha hai…')) return;
+    const message = (e && e.message) || '';
+    const note = /Pakistan/i.test(message)
+      ? (ch.cricketEvent ? 'Event filhaal available nahi; mumkin hai abhi live na hua ho.' : 'Channel filhaal available nahi. Tamasha ki availability aur region check karein.')
+      : 'Tamasha: ' + (message || 'could not load this channel');
+    $('statusBar').textContent = ch.name + ' - ' + note;
+    toast(note, 5000);
+  }
+}
+function fallbackTamashaChannel(ch, message) {
+  if (!ch || !ch.tamasha || !ch.fallbackUrl || ch.fallbackTried) return false;
+  if (ch.tamashaPrimary === false) message = 'Geo ka 720p link nahi chala — Tamasha source try kar raha hoon…';
+  ch.fallbackTried = true;
+  const idx = channels.indexOf(ch);
+  window.api.setMediaHeaders(null);
+  clearTamashaWatchdog();
+  if (ch.fallbackUrl.startsWith('tamasha://')) {
+    const request = moviePlayRequest;
+    const slug = ch.fallbackUrl.slice('tamasha://'.length);
+    $('statusBar').textContent = message;
+    toast(message, 3500);
+    window.api.tamashaResolve(slug).then((result) => {
+      if (request !== moviePlayRequest || current?.channel !== ch) return;
+      if (!result || !result.url) throw new Error('Tamasha backup returned no stream URL');
+      playSource(result.url, {
+        title: ch.name,
+        meta: { kind: 'tv', channel: ch, channelIndex: idx },
+        sources: [{ label: 'Tamasha backup', url: result.url }],
+      });
+      $('statusBar').textContent = 'Playing: ' + ch.name + ' (Tamasha backup)';
+    }).catch((error) => {
+      if (request !== moviePlayRequest || current?.channel !== ch) return;
+      const note = ch.tamashaPrimary === false
+        ? 'Geo ka 720p aur Tamasha dono stream nahi chal rahe — network check karein.'
+        : 'Tamasha aur purana fallback dono nahi chal rahe — network check karein.';
+      $('statusBar').textContent = ch.name + ' - ' + note;
+      toast(note, 5000);
+      console.warn('Tamasha fallback failed:', error);
+    });
+    return true;
+  }
+  playSource(ch.fallbackUrl, {
+    title: ch.name,
+    meta: { kind: 'tv', channel: ch, channelIndex: idx },
+    sources: [{ label: 'Backup', url: ch.fallbackUrl }],
+  });
+  $('statusBar').textContent = message;
+  toast(message, 3500);
+  return true;
+}
+let tamashaWatchdog = null;
+function clearTamashaWatchdog() {
+  if (tamashaWatchdog) clearTimeout(tamashaWatchdog);
+  tamashaWatchdog = null;
+}
+function armTamashaWatchdog(ch, request) {
+  clearTamashaWatchdog();
+  const source = currentStreamUrl;
+  const startTime = video.currentTime || 0;
+  tamashaWatchdog = setTimeout(() => {
+    tamashaWatchdog = null;
+    if (request !== moviePlayRequest || current?.channel !== ch || currentStreamUrl !== source ||
+        ch.fallbackTried || video.paused || document.visibilityState !== 'visible') return;
+    const healthy = video.readyState >= 3 && video.currentTime > startTime;
+    if (!healthy) fallbackTamashaChannel(ch, 'Tamasha link slow hai — backup source chala raha hoon…');
+  }, 25000);
 }
 // ---------- YouTube playback ----------
 // Channel IDs are stable (unlike live video IDs, which change on every
@@ -887,6 +1074,7 @@ video.addEventListener('ended', () => {
 // Playback actually running = healthy again: fresh HLS retry budget.
 // And if real frames exist, any codec warning was a false alarm.
 video.addEventListener('playing', () => {
+  clearTamashaWatchdog();
   syncPlayerControls();
   hlsRetries = 0;
   if (video.videoWidth > 0) {
@@ -909,7 +1097,9 @@ video.addEventListener('error', () => {
     $('statusBar').textContent = 'This saved video could not be played. Check the file or try another video format.';
     toast('Could not play saved video');
   }
-  if (!video.error || video.error.code !== 4) return;
+  if (!video.error) return;
+  if (current?.kind === 'tv' && video.currentSrc === currentStreamUrl && fallbackTamashaChannel(current.channel, 'Tamasha stream ruk gaya; backup source try ho raha hai…')) return;
+  if (video.error.code !== 4) return;
   if (!current || current.kind !== 'movie') return;
   if (!currentStreamUrl || !/\.(mp4|webm|mov|mkv)(\?|$)/i.test(currentStreamUrl)) return;
   if (video.currentSrc !== currentStreamUrl) return;
@@ -924,7 +1114,11 @@ video.addEventListener('loadeddata', updatePiPButton);
 video.addEventListener('emptied', updatePiPButton);
 video.addEventListener('enterpictureinpicture', updatePiPButton);
 video.addEventListener('leavepictureinpicture', updatePiPButton);
-video.addEventListener('waiting', showPlayerBar);
+video.addEventListener('waiting', () => {
+  showPlayerBar();
+  const channel = current?.kind === 'tv' && current.channel;
+  if (channel?.tamasha && !channel.fallbackTried) armTamashaWatchdog(channel, moviePlayRequest);
+});
 video.addEventListener('click', () => {
   if (document.fullscreenElement && !video.paused) showPlayerBar();
   else playPause();
@@ -1230,9 +1424,9 @@ let currentDetails = null; // details object for open title
 let selectedSeason = 1;
 
 function movieCard(item) {
-  const title = item.title || item.name || 'Untitled';
+  const title = item.title || item.name || item.originalTitle || `Movie ${item.subjectId || item.id || ''}`;
   const poster = item.poster || item.image || '';
-  const meta = [item.year, item.type].filter(Boolean).join(' · ');
+  const meta = [item.year, item.type === 'series' ? 'TV show' : 'Movie', item.isHindi ? 'Hindi audio' : ''].filter(Boolean).join(' · ');
   const card = document.createElement('button');
   card.className = 'card';
   card.innerHTML = (poster ? `<img src="${esc(poster)}" alt="" loading="lazy">` : '<div style="height:170px;background:#000"></div>') +
@@ -1241,14 +1435,94 @@ function movieCard(item) {
   return card;
 }
 let knownMovies = [];
+const MOVIE_FEED_CACHE_KEY = 'iptv.movieFeed.v1';
+let activeMovieSection = 'Home';
+let selectedMovieGenre = '';
+let movieFeedLoaded = false;
+let movieFeedLoading = false;
+function setMovieSection(section) {
+  activeMovieSection = section;
+  selectedMovieGenre = '';
+  document.querySelectorAll('[data-movie-tab]').forEach((button) => {
+    const active = button.dataset.movieTab === section;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-selected', String(active));
+  });
+  $('moviesHome').classList.toggle('hidden', section !== 'Home');
+  $('movieGrid').classList.toggle('hidden', section === 'Home');
+  if (section !== 'Home') renderMovieSection();
+  if (!movieFeedLoaded && !movieFeedLoading) loadMovieHome();
+}
+function renderMovieSection() {
+  const grid = $('movieGrid');
+  grid.innerHTML = '';
+  if (activeMovieSection === 'Genres' && !selectedMovieGenre) {
+    grid.className = 'genre-list';
+    const genres = ['Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller'];
+    if (!genres.length) {
+      grid.innerHTML = '<div style="color:var(--muted);padding:8px">Genre list will appear after the catalog loads. Use Retry if it stays empty.</div>';
+      return;
+    }
+    genres.forEach(genre => {
+      const button = document.createElement('button');
+      button.className = 'chip'; button.textContent = genre;
+      button.onclick = async () => {
+        selectedMovieGenre = genre;
+        const genreGrid = $('movieGrid');
+        genreGrid.className = 'movie-grid';
+        genreGrid.innerHTML = '<div class="catalog-empty">Loading Hindi titles…</div>';
+        try {
+          const results = await window.api.mbGenre(genre);
+          if (activeMovieSection !== 'Genres' || selectedMovieGenre !== genre) return;
+          const grid = $('movieGrid');
+          grid.innerHTML = '';
+          const back = document.createElement('button');
+          back.className = 'chip'; back.textContent = '← Genres';
+          back.onclick = () => { selectedMovieGenre = ''; renderMovieSection(); };
+          grid.appendChild(back);
+          results.forEach(item => grid.appendChild(movieCard(item)));
+          if (!results.length) grid.insertAdjacentHTML('beforeend', '<div class="catalog-empty">Hindi titles in this genre are not available right now.</div>');
+        } catch (_) {
+          $('movieGrid').insertAdjacentHTML('beforeend', '<div class="catalog-empty">Could not load this genre. Please try again.</div>');
+        }
+      };
+      grid.appendChild(button);
+    });
+    return;
+  }
+  grid.className = 'movie-grid';
+  const type = activeMovieSection === 'TV Shows' ? 'series' : 'movie';
+  const list = knownMovies.filter(item => item.type === type &&
+    (item.isHindi || /[\[(]\s*(hindi|हिंदी|हिन्दी)/i.test(item.title || '')) &&
+    (!selectedMovieGenre || (item.genres || []).some(g => g.toLowerCase() === selectedMovieGenre.toLowerCase())))
+    .sort((a, b) => String(b.releaseDate || '').localeCompare(String(a.releaseDate || '')) || (Number(b.year) || 0) - (Number(a.year) || 0));
+  if (selectedMovieGenre) {
+    const back = document.createElement('button');
+    back.className = 'chip'; back.textContent = '← Genres';
+    back.onclick = () => { selectedMovieGenre = ''; renderMovieSection(); };
+    grid.appendChild(back);
+  }
+  list.forEach(item => grid.appendChild(movieCard(item)));
+  if (!list.length) {
+    const retry = document.createElement('button');
+    retry.className = 'chip';
+    retry.textContent = movieFeedLoading ? 'Loading catalog…' : (knownMovies.length ? 'No titles yet — Retry' : 'Catalog is unavailable — Retry');
+    retry.disabled = movieFeedLoading;
+    retry.onclick = () => { $('movieRails').innerHTML = ''; loadMovieHome(); };
+    grid.appendChild(retry);
+  }
+}
+document.querySelectorAll('[data-movie-tab]').forEach(button => {
+  button.onclick = () => setMovieSection(button.dataset.movieTab);
+});
 async function loadMovieHome() {
+  if (movieFeedLoading) return;
+  movieFeedLoading = true;
+  if (activeMovieSection !== 'Home') renderMovieSection();
   const box = $('movieRails');
-  box.innerHTML = '<div style="color:var(--muted);padding:8px">Loading…</div>';
   renderContinueWatching();
-  try {
-    const feed = await window.api.mbFeed({});
-    if (feed && feed.error) { box.innerHTML = `<div style="color:var(--muted);padding:8px">${esc(feed.error)}</div>`; return; }
-    knownMovies = (feed.rails || []).flatMap(rail => rail.items || []);
+  const renderFeed = (feed) => {
+    knownMovies = [...new Map((feed.rails || []).flatMap(rail => rail.items || []).map(item => [item.subjectId || item.id, item])).values()];
     box.innerHTML = '';
     (feed.rails || []).forEach((rail) => {
       const div = document.createElement('div');
@@ -1260,9 +1534,43 @@ async function loadMovieHome() {
       div.appendChild(items);
       box.appendChild(div);
     });
-    if (!box.children.length) box.innerHTML = '<div style="color:var(--muted);padding:8px">No rails available.</div>';
+    if (!box.children.length) box.innerHTML = '<div style="color:var(--muted);padding:8px">No titles arrived. Check your connection and retry.</div>';
+    if (activeMovieSection !== 'Home') renderMovieSection();
+  };
+  let cachedFeed = null;
+  try { cachedFeed = JSON.parse(localStorage.getItem(MOVIE_FEED_CACHE_KEY) || 'null'); } catch (_) {}
+  if (cachedFeed && Array.isArray(cachedFeed.rails) && cachedFeed.rails.length) {
+    renderFeed(cachedFeed);
+    box.insertAdjacentHTML('afterbegin', '<div class="catalog-refresh">Refreshing catalog…</div>');
+  } else {
+    box.innerHTML = '<div style="color:var(--muted);padding:8px">Loading catalog…</div>';
+  }
+  try {
+    let timeoutId;
+    const feed = await Promise.race([
+      window.api.mbFeed({}),
+      new Promise((_, reject) => { timeoutId = setTimeout(() => reject(new Error('The catalog is taking too long to respond.')), 20000); }),
+    ]).finally(() => clearTimeout(timeoutId));
+    if (feed && feed.error) throw new Error(feed.error);
+    renderFeed(feed || { rails: [] });
+    movieFeedLoaded = true;
+    if (knownMovies.length) localStorage.setItem(MOVIE_FEED_CACHE_KEY, JSON.stringify(feed));
   } catch (e) {
-    box.innerHTML = '<div style="color:var(--muted);padding:8px">Failed to load movies: ' + esc(e.message) + '</div>';
+    movieFeedLoaded = true;
+    const status = document.createElement('div');
+    status.className = 'catalog-refresh';
+    status.innerHTML = `${esc(e.message)} <button class="chip" id="retryMovieFeed">Retry</button>`;
+    if (cachedFeed && box.children.length) {
+      box.prepend(status);
+    } else {
+      box.innerHTML = '';
+      box.appendChild(status);
+    }
+    $('retryMovieFeed').onclick = () => { box.innerHTML = ''; loadMovieHome(); };
+    if (activeMovieSection !== 'Home') renderMovieSection();
+  } finally {
+    movieFeedLoading = false;
+    if (activeMovieSection !== 'Home') renderMovieSection();
   }
 }
 function renderContinueWatching() {

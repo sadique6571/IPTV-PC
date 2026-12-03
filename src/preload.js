@@ -26,8 +26,13 @@ contextBridge.exposeInMainWorld('api', {
   removeDownload: id => ipcRenderer.invoke('downloads:remove', id),
   mbCaptions: (args) => ipcRenderer.invoke('mb:captions', args),
   mbFeed: (args) => ipcRenderer.invoke('mb:feed', args),
+  mbGenre: (genre) => ipcRenderer.invoke('mb:genre', genre),
   // YouTube live: resolve the current live video ID at play time.
   resolveYouTubeLive: (url) => ipcRenderer.invoke('yt:resolveLive', url),
+  tamashaResolve: (slug) => ipcRenderer.invoke('tamasha:resolve', slug),
+  cricketEvents: () => ipcRenderer.invoke('tamasha:events'),
+  tamashaChannels: () => ipcRenderer.invoke('tamasha:channels'),
+  tamashaFallbacks: () => ipcRenderer.invoke('tamasha:fallbacks'),
   // MPEG-2 live transcode (Geo Super): ffmpeg in the main process.
   startTranscode: (url) => ipcRenderer.invoke('transcode:start', url),
   stopTranscode: () => ipcRenderer.invoke('transcode:stop'),

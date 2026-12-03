@@ -1,0 +1,743 @@
+[
+ {
+  "name": "Geo Entertainment",
+  "slug": "geo-entertainment-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/geo-entertainment-live.webp"
+ },
+ {
+  "name": "Geo News",
+  "slug": "geo-news-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/geo-news-live.webp"
+ },
+ {
+  "name": "ARY Digital",
+  "slug": "ary-digital-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/ary-digital-live.webp"
+ },
+ {
+  "name": "ARY News",
+  "slug": "ary-news",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/ary-news.webp"
+ },
+ {
+  "name": "Tamasha News",
+  "slug": "tamasha-news",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/tamasha-news.webp"
+ },
+ {
+  "name": "Tamasha Women",
+  "slug": "tamasha-women",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/tamasha-women.webp"
+ },
+ {
+  "name": "Tamasha Life HD",
+  "slug": "tamasha-life-hd",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/tamasha-life-hd.webp"
+ },
+ {
+  "name": "TV Today",
+  "slug": "tv-today",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/tv-today.webp"
+ },
+ {
+  "name": "BBC News",
+  "slug": "bbc-news",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/bbc-news.webp"
+ },
+ {
+  "name": "PTV News",
+  "slug": "ptv-news",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/ptv-news.webp"
+ },
+ {
+  "name": "Dawn News",
+  "slug": "dawn-news-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/dawn-news-live.webp"
+ },
+ {
+  "name": "Paigham TV",
+  "slug": "paigham-tv",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/paigham-tv.webp"
+ },
+ {
+  "name": "Sun News HD",
+  "slug": "sun-news-hd",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/sun-news-hd.webp"
+ },
+ {
+  "name": "Digital Pakistan Dispatch",
+  "slug": "digital-pakistan-dispatch",
+  "free": null,
+  "in_api_list": false
+ },
+ {
+  "name": "BBC Lifestyle",
+  "slug": "bbc-lifestyle",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/bbc-lifestyle.webp"
+ },
+ {
+  "name": "BBC Earth",
+  "slug": "bbc-earth",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/bbc-earth.webp"
+ },
+ {
+  "name": "Discovery Science",
+  "slug": "discovery-science",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/discovery-science.webp"
+ },
+ {
+  "name": "PTV Home",
+  "slug": "ptv-home",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/ptv-home.webp"
+ },
+ {
+  "name": "Samaa TV",
+  "slug": "samaa-tv-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/samaa-tv-live.webp"
+ },
+ {
+  "name": "BBC First",
+  "slug": "bbc-first",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/bbc-first.webp"
+ },
+ {
+  "name": "BBC Cbeebies",
+  "slug": "bbc-cbeebies",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/bbc-cbeebies.webp"
+ },
+ {
+  "name": "CGTN HD",
+  "slug": "cgtn-hd",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/cgtn-hd.webp"
+ },
+ {
+  "name": "PTV World",
+  "slug": "ptv-world",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/ptv-world.webp"
+ },
+ {
+  "name": "BBC Brit",
+  "slug": "bbc-brit",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/bbc-brit.webp"
+ },
+ {
+  "name": "CGTN Documentary HD",
+  "slug": "cgtn-documentary-hd",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/cgtn-documentary-hd.webp"
+ },
+ {
+  "name": "Discovery Channel",
+  "slug": "discovery-channel-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/discovery-channel-live.webp"
+ },
+ {
+  "name": "Travel Channel",
+  "slug": "travel-channel",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/travel-channel.webp"
+ },
+ {
+  "name": "Green Entertainment",
+  "slug": "green-entertainment",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/green-entertainment.webp"
+ },
+ {
+  "name": "Hum News",
+  "slug": "hum-news-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/hum-news-live.webp"
+ },
+ {
+  "name": "Discovery Investigation",
+  "slug": "discovery-investigation",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/discovery-investigation.webp"
+ },
+ {
+  "name": "Hum TV",
+  "slug": "hum-tv-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/hum-tv-live.webp"
+ },
+ {
+  "name": "Discovery Turbo",
+  "slug": "discovery-turbo",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/discovery-turbo.webp"
+ },
+ {
+  "name": "Inplus Pakistan",
+  "slug": "inplus-pakistan",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/inplus-pakistan.webp"
+ },
+ {
+  "name": "Bol Entertainment",
+  "slug": "bol-entertainment-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/bol-entertainment-live.webp"
+ },
+ {
+  "name": "PTV National",
+  "slug": "ptv-national",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/ptv-national.webp"
+ },
+ {
+  "name": "Express News",
+  "slug": "express-news-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/express-news-live.webp"
+ },
+ {
+  "name": "Hum Masala",
+  "slug": "hum-masala-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/hum-masala-live.webp"
+ },
+ {
+  "name": "Aaj News",
+  "slug": "aaj-news-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/aaj-news-live.webp"
+ },
+ {
+  "name": "Al Jazeera",
+  "slug": "al-jazeera",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/al-jazeera.webp"
+ },
+ {
+  "name": "ARY Zindagi",
+  "slug": "ary-zindagi-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/ary-zindagi-live.webp"
+ },
+ {
+  "name": "Express Entertainment",
+  "slug": "express-entertainment-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/express-entertainment-live.webp"
+ },
+ {
+  "name": "Hum Sitaray",
+  "slug": "hum-sitaray-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/hum-sitaray-live.webp"
+ },
+ {
+  "name": "CNN News",
+  "slug": "cnn-news-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/cnn-news-live.webp"
+ },
+ {
+  "name": "Neo TV",
+  "slug": "neo-tv-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/neo-tv-live.webp"
+ },
+ {
+  "name": "Set Entertainment",
+  "slug": "set-entertainment",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/set-entertainment.webp"
+ },
+ {
+  "name": "Cartoon Network",
+  "slug": "cartoon-network-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/cartoon-network-live.webp"
+ },
+ {
+  "name": "Bol News",
+  "slug": "bol-news-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/bol-news-live.webp"
+ },
+ {
+  "name": "Minimax",
+  "slug": "minimax",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/minimax.webp"
+ },
+ {
+  "name": "Aan TV",
+  "slug": "aan-tv",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/aan-tv.webp"
+ },
+ {
+  "name": "TV One",
+  "slug": "tv-one-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/tv-one-live.webp"
+ },
+ {
+  "name": "Suno News",
+  "slug": "suno-news",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/suno-news.webp"
+ },
+ {
+  "name": "GTV News",
+  "slug": "gtv-news-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/gtv-news-live.webp"
+ },
+ {
+  "name": "Sab TV Pakistan",
+  "slug": "sab-tv-pakistan",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/sab-tv-pakistan.webp"
+ },
+ {
+  "name": "ABN News",
+  "slug": "abn-news",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/abn-news.webp"
+ },
+ {
+  "name": "Madani Channel",
+  "slug": "madani-channel-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/madani-channel-live.webp"
+ },
+ {
+  "name": "Gnn",
+  "slug": "gnn-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/gnn-live.webp"
+ },
+ {
+  "name": "FILMAX",
+  "slug": "filmax-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/filmax-live.webp"
+ },
+ {
+  "name": "Kashish",
+  "slug": "kashish-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/kashish-live.webp"
+ },
+ {
+  "name": "PTV Bolan",
+  "slug": "ptv-bolan",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/ptv-bolan.webp"
+ },
+ {
+  "name": "Sindh TV",
+  "slug": "sindh-tv-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/sindh-tv-live.webp"
+ },
+ {
+  "name": "City 21 News",
+  "slug": "city-21-news",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/city-21-news.webp"
+ },
+ {
+  "name": "Baby TV",
+  "slug": "baby-tv-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/baby-tv-live.webp"
+ },
+ {
+  "name": "365 TV",
+  "slug": "365-tv",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/365-tv.webp"
+ },
+ {
+  "name": "Aur Life Hd",
+  "slug": "aur-life-hd",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/aur-life-hd.webp"
+ },
+ {
+  "name": "Ltn Family",
+  "slug": "LTN-Family-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/LTN-Family-live.webp"
+ },
+ {
+  "name": "KTN News",
+  "slug": "ktn-news-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/ktn-news-live.webp"
+ },
+ {
+  "name": "Channel 24",
+  "slug": "channel-24-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/channel-24-live.webp"
+ },
+ {
+  "name": "Such TV",
+  "slug": "such-tv-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/such-tv-live.webp"
+ },
+ {
+  "name": "Discover Pakistan",
+  "slug": "discover-pakistan-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/discover-pakistan-live.webp"
+ },
+ {
+  "name": "Roze News",
+  "slug": "roze-news-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/roze-news-live.webp"
+ },
+ {
+  "name": "Aaj Entertainment",
+  "slug": "aaj-entertainment-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/aaj-entertainment-live.webp"
+ },
+ {
+  "name": "Animal Planet",
+  "slug": "animal-planet",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/animal-planet.webp"
+ },
+ {
+  "name": "Lahore Rang",
+  "slug": "lahore-rang-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/lahore-rang-live.webp"
+ },
+ {
+  "name": "News One",
+  "slug": "news-one-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/news-one-live.webp"
+ },
+ {
+  "name": "Mehran TV",
+  "slug": "mehran-tv-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/mehran-tv-live.webp"
+ },
+ {
+  "name": "Public News",
+  "slug": "public-news-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/public-news-live.webp"
+ },
+ {
+  "name": "A1 TV",
+  "slug": "a1-tv-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/a1-tv-live.webp"
+ },
+ {
+  "name": "AVT Khyber TV",
+  "slug": "avt-khyber-tv-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/avt-khyber-tv-live.webp"
+ },
+ {
+  "name": "Channel 5",
+  "slug": "channel-five-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/channel-five-live.webp"
+ },
+ {
+  "name": "City 42",
+  "slug": "city-42-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/city-42-live.webp"
+ },
+ {
+  "name": "Metro 1 News",
+  "slug": "metro-1-news-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/metro-1-news-live.webp"
+ },
+ {
+  "name": "Sindh TV News",
+  "slug": "sindh-tv-news-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/sindh-tv-news-live.webp"
+ },
+ {
+  "name": "Time News",
+  "slug": "time-news-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/time-news-live.webp"
+ },
+ {
+  "name": "Rohi",
+  "slug": "rohi-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/rohi-live.webp"
+ },
+ {
+  "name": "Khyber News",
+  "slug": "khyber-news-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/khyber-news-live.webp"
+ },
+ {
+  "name": "K21 News",
+  "slug": "k21-news-live",
+  "free": "0",
+  "in_api_list": true,
+  "logo": "tamasha-logos/k21-news-live.webp"
+ },
+ {
+  "name": "Saudi Quran Makkah TV HD",
+  "slug": "saudi-quran-makkah-tv-hd-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/saudi-quran-makkah-tv-hd-live.webp"
+ },
+ {
+  "name": "Saudi Sunnah Madinah TV HD",
+  "slug": "saudi-sunnah-madinah-tv-hd-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/saudi-sunnah-madinah-tv-hd-live.webp"
+ },
+ {
+  "name": "Waseb",
+  "slug": "waseb-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/waseb-live.webp"
+ },
+ {
+  "name": "Play TV",
+  "slug": "play-tv-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/play-tv-live.webp"
+ },
+ {
+  "name": "City41",
+  "slug": "city41-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/city41-live.webp"
+ },
+ {
+  "name": "Mashriq TV",
+  "slug": "mashriq-tv-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/mashriq-tv-live.webp"
+ },
+ {
+  "name": "DW English",
+  "slug": "DW-english-live",
+  "free": "0",
+  "in_api_list": true,
+  "logo": "tamasha-logos/DW-english-live.webp"
+ },
+ {
+  "name": "Kohenoor TV",
+  "slug": "kohenoor-tv-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/kohenoor-tv-live.webp"
+ },
+ {
+  "name": "8Xm",
+  "slug": "8xm-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/8xm-live.webp"
+ },
+ {
+  "name": "KTN Entertainment",
+  "slug": "ktn-entertainment-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/ktn-entertainment-live.webp"
+ },
+ {
+  "name": "Apna Channel",
+  "slug": "apna-tv-live",
+  "free": "0",
+  "in_api_list": true,
+  "logo": "tamasha-logos/apna-tv-live.webp"
+ },
+ {
+  "name": "Abb Takk News",
+  "slug": "abb-takk-news-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/abb-takk-news-live.webp"
+ },
+ {
+  "name": "Jalwa TV",
+  "slug": "jalwa-tv-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/jalwa-tv-live.webp"
+ },
+ {
+  "name": "See TV",
+  "slug": "see-tv-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/see-tv-live.webp"
+ },
+ {
+  "name": "Champion TV",
+  "slug": "champion-tv-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/champion-tv-live.webp"
+ },
+ {
+  "name": "Kay2 TV",
+  "slug": "kay2-tv-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/kay2-tv-live.webp"
+ },
+ {
+  "name": "Pashto 1",
+  "slug": "pashto1-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/pashto1-live.webp"
+ },
+ {
+  "name": "Aik News",
+  "slug": "pnn-news-live",
+  "free": "1",
+  "in_api_list": true,
+  "logo": "tamasha-logos/pnn-news-live.webp"
+ },
+ {
+  "name": "Aruj",
+  "slug": "aruj-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/aruj-live.webp"
+ },
+ {
+  "name": "A Plus",
+  "slug": "a-plus-live",
+  "free": null,
+  "in_api_list": false,
+  "logo": "tamasha-logos/a-plus-live.webp"
+ }
+]
