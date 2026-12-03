@@ -9,6 +9,7 @@
   "aruj": "http://103.86.132.58:9981/stream/channelid/1391980280",
   "greenentertainment": "https://live.msnetworks.net/green-tv/master.m3u8",
   "geoentertainment": "http://175.107.244.52:4456/play/a06h/index.m3u8",
+  "24news": "https://live.msnetworks.net/24-news/master.m3u8",
   "hum": "https://g4wlkwx8l23a-hls-live.5centscdn.com/HUM/271ddf829afeece44d8732757fba1a66.sdp/playlist_dvr.m3u8",
   "arydigital": "https://live.msnetworks.net/ary-digital/master.m3u8",
   "aan": "https://live.msnetworks.net/aan-tv/master.m3u8",
