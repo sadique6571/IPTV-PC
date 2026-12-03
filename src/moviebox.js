@@ -340,6 +340,7 @@ function parseSearchMovie(s) {
     isHindi: hasHindiAudio(s, title),
     releaseDate: s.releaseDate || '',
     type: stype === 2 ? 'series' : 'movie',
+    genres,
   };
 }
 function subjectsFrom(data) {
@@ -757,20 +758,22 @@ async function homeFeed(tabId) {
     return sections;
   } catch (_) { return []; }
 }
-async function listMovies(genre, sort) {
-  const body = JSON.stringify({ tabId: 2, page: 1, perPage: 20, classify: 'All', country: 'All', genre: genre || 'All', sort: sort || 'Newest', year: 'All' });
+async function listMovies(genre, sort, page = 1) {
+  const body = JSON.stringify({ tabId: 2, page, perPage: 20, classify: 'All', country: 'All', genre: genre || 'All', sort: sort || 'Newest', year: 'All' });
   const data = await request('POST', `${BASE}/subject-api/list`, body);
   return subjectsFrom(data);
 }
 function byYearDesc(list) {
-  return [...list].sort((a, b) => (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0));
+  return [...list].sort((a, b) => String(b.releaseDate || '').localeCompare(String(a.releaseDate || '')) ||
+    (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0));
 }
 async function getFeed() {
   try {
     const [fresh, trend, picks, series] = await Promise.all([
       (async () => {
         try {
-          const list = (await listMovies('All', 'Newest')).filter((m) => m.type === 'movie');
+          const pages = await Promise.allSettled([1, 2, 3, 4, 5].map((page) => listMovies('All', 'Newest', page)));
+          const list = pages.flatMap((page) => page.status === 'fulfilled' ? page.value : []).filter((m) => m.type === 'movie');
           if (list.length) return byYearDesc(list).slice(0, 20);
         } catch (_) {}
         const feed = [...await homeFeed(0), ...await homeFeed(2)].flatMap((s) => s.movies);
@@ -804,19 +807,39 @@ async function getFeed() {
         return [...new Map(feed.filter((m) => m.type === 'series').map((m) => [m.subjectId, m])).values()].slice(0, 20);
       })(),
     ]);
-    const recommended = [...new Map([...trend, ...picks].map((m) => [m.subjectId, m])).values()];
+    // Keep the browsing catalog in Hindi; the upstream feed otherwise mixes
+    // French and other language titles into the same rails.
+    const hindiOnly = (items) => items.filter((m) => m.isHindi || /[\[(]\s*(hindi|हिंदी|हिन्दी)(?:\s+(?:dubbed|dub))?\s*[\])]/i.test(m.title));
+    const hindiTrend = hindiOnly(trend);
+    const hindiPicks = hindiOnly(picks);
+    let hindiFresh = byYearDesc(hindiOnly(fresh));
+    const hindiSeries = byYearDesc(hindiOnly(series));
+    if (!hindiFresh.length) {
+      try { hindiFresh = byYearDesc((await searchTitles('Hindi', [], searchPage)).filter((m) => m.type === 'movie' && m.isHindi)); }
+      catch (_) { /* retain other feed rails if search is unavailable */ }
+    }
+    const recommended = [...new Map([...hindiTrend, ...hindiPicks].map((m) => [m.subjectId, m])).values()];
     const pickIds = new Set(recommended.map((m) => m.subjectId));
     const rails = [];
-    if (trend.length) rails.push({ title: 'Trending Now', items: trend.slice(0, 10) });
-    if (picks.length) rails.push({ title: 'Top Picks for You', items: picks });
-    const freshFiltered = byYearDesc(fresh.filter((m) => !pickIds.has(m.subjectId)));
+    if (hindiTrend.length) rails.push({ title: 'Hindi Trending', items: byYearDesc(hindiTrend).slice(0, 10) });
+    if (hindiPicks.length) rails.push({ title: 'Hindi Picks', items: byYearDesc(hindiPicks) });
+    const freshFiltered = hindiFresh.filter((m) => !pickIds.has(m.subjectId));
     if (freshFiltered.length) rails.push({ title: 'New Release', items: freshFiltered });
     if (recommended.length) rails.push({ title: 'Recommended', items: recommended });
-    if (series.length) rails.push({ title: 'Series', items: series });
+    if (hindiSeries.length) rails.push({ title: 'Hindi TV Shows', items: hindiSeries });
     return { rails };
   } catch (e) {
     return { error: `Feed failed: ${e.message}` };
   }
 }
 
-module.exports = { search, getDetails, getPlayStreams, getEnglishCaptions, getFeed };
+const GENRES = ['Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller'];
+async function getGenre(genre) {
+  const allowed = GENRES.find((item) => item.toLowerCase() === String(genre || '').toLowerCase());
+  if (!allowed) return [];
+  const pages = await Promise.allSettled([1, 2, 3].map((page) => listMovies(allowed, 'Newest', page)));
+  const items = pages.flatMap((page) => page.status === 'fulfilled' ? page.value : []);
+  return byYearDesc(items.filter((m) => m.isHindi && m.type === 'movie'));
+}
+
+module.exports = { search, getDetails, getPlayStreams, getEnglishCaptions, getFeed, getGenre };

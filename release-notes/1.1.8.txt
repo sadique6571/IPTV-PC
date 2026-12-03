@@ -1,0 +1,5 @@
+Tamasha live TV sources
+• Tamasha channels are ordered consistently and keep their cached channel logos.
+• Original channel URLs are archived for manual rollback. Slow or unavailable Tamasha sources automatically try the saved fallback.
+• Geo Entertainment tries its existing 720p stream first and switches to Tamasha if needed.
+• Cricket events stay in their own category.

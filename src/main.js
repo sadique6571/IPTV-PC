@@ -17,6 +17,7 @@ const updater = require('./updater');
 const transcode = require('./transcode');
 const liveBuffer = require('./live-buffer');
 const youtube = require('./youtube');
+const tamasha = require('./tamasha');
 const appId = 'com.sadique.iptv.desktop'; // Matches build.appId in package.json.
 
 if (process.platform === 'win32') app.setAppUserModelId(appId);
@@ -293,6 +294,23 @@ ipcMain.handle('window:isMaximized', () => !!mainWindow && mainWindow.isMaximize
 // the live_stream embed by channel ID when resolution fails.
 ipcMain.handle('yt:resolveLive', (_e, url) => youtube.resolveYouTubeLive(url));
 
+// Tamasha live channels and cricket events. Resolve signed URLs only
+// when a channel is selected; the URLs expire after about an hour.
+ipcMain.handle('tamasha:resolve', (_e, slug) => tamasha.resolveChannel(slug));
+ipcMain.handle('tamasha:events', async () => {
+  try {
+    const response = await fetch('https://raw.githubusercontent.com/sadique6571/IPTV-PC/main/assets/tamasha-events.json', { signal: AbortSignal.timeout(3500) });
+    if (!response.ok) throw Error('Unavailable');
+    const events = await response.json();
+    if (!Array.isArray(events) || !events.every(e => typeof e?.name === 'string' && e.name.trim() && typeof e.slug === 'string' && /^[a-z0-9-]+$/.test(e.slug))) throw Error('Invalid list');
+    return events;
+  } catch {
+    return require('../assets/tamasha-events.json');
+  }
+});
+ipcMain.handle('tamasha:channels', () => JSON.parse(fs.readFileSync(path.join(__dirname, 'tamasha-channels.json'), 'utf8')));
+ipcMain.handle('tamasha:fallbacks', () => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'assets', 'tamasha-fallbacks.json'), 'utf8')));
+
 // ---- in-app installer updates ----------------------------------------
 ipcMain.handle('update:check', async () => updater.fetchLatest());
 ipcMain.handle('update:download', async (event, tag) => {
@@ -406,3 +424,4 @@ ipcMain.handle('downloads:remove', (event, id) => {
 });
 ipcMain.handle('mb:captions', (_e, args) => moviebox.getEnglishCaptions(args));
 ipcMain.handle('mb:feed', (_e, args) => moviebox.getFeed(args || {}));
+ipcMain.handle('mb:genre', (_e, genre) => moviebox.getGenre(genre));
