@@ -1,4 +1,4 @@
-# IPTV Desktop 1.1.5
+# IPTV Desktop 1.1.10
 
 Live TV, movies and series on the computer — the same TV style as the
 Android IPTV app, for **Windows first** (Linux later from the same code).
@@ -51,7 +51,7 @@ or `WIN_CSC_LINK` before building.
 
 ## Code signing policy
 
-Sadique Sadiq signs the public Windows Setup EXE with a detached Ed25519 SSH signature. GitHub Actions verifies the installer against the project public key before handing it to the release maintainer. Windows can display Unknown publisher. In-app updates require Windows OpenSSH Client and verify the pinned key before installation. The SignPath Foundation declined the initial application.
+Sadique Sadiq signs the public Windows Setup EXE with a detached Ed25519 SSH signature. GitHub Actions verifies the exact installer before the draft release is published. Windows can display Unknown publisher. In-app updates require Windows OpenSSH Client and verify the pinned key before installation; this check also supports older local-test installs that recorded an Authenticode publisher.
 
 ## Project layout
 

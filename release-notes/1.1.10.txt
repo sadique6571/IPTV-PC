@@ -1,0 +1,3 @@
+Update installation fix
+• Older local-test installs can now validate SSH-signed updates without rejecting them for a different Authenticode publisher.
+• The app verifies the update signature before it marks the download ready to install.

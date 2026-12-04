@@ -112,5 +112,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" \
+          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --draft \
             --title "IPTV Desktop $VERSION" --notes-file "release-notes/$VERSION.txt"

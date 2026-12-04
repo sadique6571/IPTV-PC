@@ -40,4 +40,23 @@ async function verifySetupSignature(installer, signature) {
   }
 }
 
-module.exports = { fetchSetupSignature, verifySetupSignature };
+function createSshUpdateVerifier(getTag, {
+  fetchSignature = fetchSetupSignature,
+  verifySignature = verifySetupSignature,
+  onVerified = () => {},
+} = {}) {
+  return async (_publisherNames, installerPath) => {
+    const tag = getTag();
+    if (!/^v\d+\.\d+\.\d+$/.test(tag || '')) return 'Could not identify the update version.';
+    try {
+      const signature = await fetchSignature(tag);
+      await verifySignature(installerPath, signature);
+      onVerified(tag, installerPath, signature);
+      return null;
+    } catch (error) {
+      return error?.message || 'SSH update signature verification failed.';
+    }
+  };
+}
+
+module.exports = { fetchSetupSignature, verifySetupSignature, createSshUpdateVerifier };

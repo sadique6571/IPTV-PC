@@ -1,0 +1,58 @@
+name: Sign and publish prepared Windows release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the existing draft release to sign and publish
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  sign-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: src/release-signers
+          sparse-checkout-cone-mode: false
+      - name: Download the prepared draft installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$VERSION"
+          gh release view "$tag" --json isDraft --jq '.isDraft' | grep -qx true
+          mkdir release
+          gh release download "$tag" --pattern "IPTV-Desktop-Setup-$VERSION.exe" --dir release
+          test -s "release/IPTV-Desktop-Setup-$VERSION.exe"
+      - name: SSH-sign and verify the exact installer
+        env:
+          VERSION: ${{ inputs.version }}
+          SIGNING_KEY: ${{ secrets.IPTV_SSH_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SIGNING_KEY" | tr -d '\r' > "$key"
+          unset SIGNING_KEY
+          setup="release/IPTV-Desktop-Setup-$VERSION.exe"
+          ssh-keygen -Y sign -f "$key" -n file "$setup"
+          cp src/release-signers release/allowed_signers
+          ssh-keygen -Y verify -f release/allowed_signers -I iptv-desktop -n file -s "$setup.sig" < "$setup"
+      - name: Attach signature and publish the verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          gh release upload "$tag" "release/IPTV-Desktop-Setup-$VERSION.exe.sig" release/allowed_signers --clobber
+          gh release edit "$tag" --draft=false

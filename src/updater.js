@@ -5,7 +5,7 @@ const path = require('node:path');
 const { app } = require('electron');
 const { verifySamePublisher } = require('./windows-signature');
 
-const { fetchSetupSignature, verifySetupSignature } = require('./ssh-signature');
+const { fetchSetupSignature, verifySetupSignature, createSshUpdateVerifier } = require('./ssh-signature');
 const sshUpdates = require('../package.json').updateSigning === 'ssh';
 let verifiedSignature;
 
@@ -16,6 +16,8 @@ let downloadPromise;
 let available;
 let readyPath;
 let installing = false;
+let verifiedSignatureTag;
+let verifiedInstallerPath;
 
 function getClient() {
   if (!app.isPackaged || process.platform !== 'win32' ||
@@ -25,6 +27,20 @@ function getClient() {
     client.autoDownload = false;
     client.autoInstallOnAppQuit = false;
     client.disableWebInstaller = true;
+    // Older local-test builds recorded their self-signed Authenticode
+    // publisher in app-update.yml. GitHub SSH-signed installers are not
+    // Authenticode-signed, so electron-updater rejects them before our
+    // post-download SSH check unless this callback performs that check.
+    if (sshUpdates) {
+      client.verifyUpdateCodeSignature = createSshUpdateVerifier(
+        () => available?.tag,
+        { onVerified: (tag, file, signature) => {
+          verifiedSignatureTag = tag;
+          verifiedInstallerPath = file;
+          verifiedSignature = signature;
+        } },
+      );
+    }
     client.on('error', (error) => console.error('IPTV update:', error.message));
   }
   return client;
@@ -88,8 +104,12 @@ async function downloadUpdate(tag, onProgress) {
         const installerPath = updater.installerPath;
         if (!installerPath) throw new Error('The update installer was not downloaded.');
         if (sshUpdates) {
-          const signature = await fetchSetupSignature(tag);
+          const signature = verifiedSignatureTag === tag && verifiedInstallerPath === installerPath
+            ? verifiedSignature
+            : await fetchSetupSignature(tag);
           await verifySetupSignature(installerPath, signature);
+          verifiedSignatureTag = tag;
+          verifiedInstallerPath = installerPath;
           verifiedSignature = signature;
         } else {
           await verifySamePublisher(process.execPath, installerPath);
@@ -111,7 +131,12 @@ async function installUpdate() {
   if (installing) return;
   installing = true;
   try {
-    if (sshUpdates) await verifySetupSignature(readyPath, verifiedSignature);
+    if (sshUpdates) {
+      if (verifiedSignatureTag !== available?.tag || verifiedInstallerPath !== readyPath || !verifiedSignature) {
+        throw new Error('Update signature is missing. Download the update again.');
+      }
+      await verifySetupSignature(readyPath, verifiedSignature);
+    }
     else await verifySamePublisher(process.execPath, readyPath);
     updater.quitAndInstall(true, true);
   } catch (error) {
