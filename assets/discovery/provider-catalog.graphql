@@ -1,0 +1,26 @@
+query ProviderCatalog {
+  netflixNewMovie: popularTitles(country: PK, first: 60, sortBy: RELEASE_YEAR, filter: {packages: ["nfx"], productionCountries: ["IN"], objectTypes: [MOVIE]}) { ...Titles }
+  netflixNewShow: popularTitles(country: PK, first: 60, sortBy: RELEASE_YEAR, filter: {packages: ["nfx"], productionCountries: ["IN"], objectTypes: [SHOW]}) { ...Titles }
+  netflixPicksMovie: popularTitles(country: PK, first: 20, sortBy: POPULAR, filter: {packages: ["nfx"], productionCountries: ["IN"], objectTypes: [MOVIE]}) { ...Titles }
+  netflixPicksShow: popularTitles(country: PK, first: 20, sortBy: POPULAR, filter: {packages: ["nfx"], productionCountries: ["IN"], objectTypes: [SHOW]}) { ...Titles }
+  primeNewMovie: popularTitles(country: PK, first: 60, sortBy: RELEASE_YEAR, filter: {packages: ["prv"], productionCountries: ["IN"], objectTypes: [MOVIE]}) { ...Titles }
+  primeNewShow: popularTitles(country: PK, first: 60, sortBy: RELEASE_YEAR, filter: {packages: ["prv"], productionCountries: ["IN"], objectTypes: [SHOW]}) { ...Titles }
+  primePicksMovie: popularTitles(country: PK, first: 20, sortBy: POPULAR, filter: {packages: ["prv"], productionCountries: ["IN"], objectTypes: [MOVIE]}) { ...Titles }
+  primePicksShow: popularTitles(country: PK, first: 20, sortBy: POPULAR, filter: {packages: ["prv"], productionCountries: ["IN"], objectTypes: [SHOW]}) { ...Titles }
+  hindiAudioMovie: popularTitles(country: PK, first: 60, sortBy: POPULAR, filter: {packages: ["nfx", "prv"], objectTypes: [MOVIE]}) { ...Titles }
+  hindiAudioShow: popularTitles(country: PK, first: 60, sortBy: POPULAR, filter: {packages: ["nfx", "prv"], objectTypes: [SHOW]}) { ...Titles }
+}
+fragment Titles on PopularTitlesConnection {
+  edges {
+    node {
+      objectType
+      ... on MovieOrShow {
+        content(country: PK, language: en) {
+          title originalReleaseYear originalReleaseDate posterUrl fullPath genres { shortName }
+          externalIds { tmdbId }
+        }
+        offers(country: PK, platform: WEB) { monetizationType audioLanguages package { shortName } }
+      }
+    }
+  }
+}

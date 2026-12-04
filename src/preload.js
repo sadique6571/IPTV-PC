@@ -14,7 +14,7 @@ contextBridge.exposeInMainWorld('api', {
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   mbSearch: (q, known, localOnly = false) => ipcRenderer.invoke('mb:search', q, known, localOnly),
   setMediaHeaders: (h) => ipcRenderer.invoke('media:setHeaders', h),
-  mbDetails: (subjectId) => ipcRenderer.invoke('mb:details', subjectId),
+  mbDetails: (subjectId, hint) => ipcRenderer.invoke('mb:details', subjectId, hint),
   mbPlay: (args) => ipcRenderer.invoke('mb:play', args),
   movieQualities: args => ipcRenderer.invoke('movie:qualities', args),
   saveMovie: (index, title) => ipcRenderer.invoke('movie:save', index, title),

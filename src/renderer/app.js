@@ -663,6 +663,7 @@ function playSource(url, opts) {
   saveMovieProgress(true);
   clearMovieCaptions();
   opts = opts || {};
+  closePopup(false);
   clearTamashaWatchdog();
   cancelLiveBuffer();
   // A fresh explicit play gets a fresh transcode attempt (a transient
@@ -1090,6 +1091,7 @@ function saveMovieProgress(force) {
   if (!saved || (!force && Date.now() - (current.lastSave || 0) < 5000)) return;
   current.lastSave = Date.now();
   Object.assign(saved, { position: Math.floor(video.currentTime), duration: Math.floor(video.duration), updatedAt: current.lastSave });
+  if (current.ep) (state.episodePercent ||= {})[current.cwKey] = Math.min(99, Math.max(1, Math.floor(100 * saved.position / saved.duration)));
   if (force) { clearTimeout(saveTimer); window.api.saveState(state); }
   else saveStateSoon();
 }
@@ -1472,6 +1474,16 @@ function englishTracks() {
   return Array.from(video.textTracks || []).filter(track =>
     ['captions', 'subtitles'].includes(track.kind) && (/^(?:en(?:[-_].+)?|eng)$/i.test(track.language) || /^english\b/i.test(track.label)));
 }
+function applyEnglishTracks() {
+  if (current?.kind !== 'movie') return;
+  const selected = state.englishCaptions !== false && englishTracks()[0];
+  for (const track of Array.from(video.textTracks || [])) {
+    if (['subtitles', 'captions'].includes(track.kind)) track.mode = track === selected ? 'showing' : 'disabled';
+  }
+  ccOn = Boolean(selected);
+  $('btnCC').classList.toggle('on', ccOn);
+}
+video.textTracks.addEventListener('addtrack', applyEnglishTracks);
 function toggleCC() {
   if (togglePopup('btnCC')) return;
   if (ytActive) { toast('Use CC in the YouTube player'); return; }
@@ -1489,6 +1501,7 @@ function toggleCC() {
       if (label.startsWith('Retry')) { loadCaptionsFor(current); return; }
       if (label !== 'English' && label !== 'Off') return;
       ccOn = label === 'English';
+      if (current?.kind === 'movie') { state.englishCaptions = ccOn; saveStateSoon(); }
       const tracks = englishTracks();
       tracks.forEach((track, i) => { track.mode = ccOn && i === 0 ? 'showing' : 'disabled'; });
       $('btnCC').classList.toggle('on', ccOn);
@@ -1515,7 +1528,7 @@ async function loadCaptionsFor(playback) {
     Object.assign(track, { kind: 'subtitles', label: 'English', srclang: 'en', src: ccTrackUrl });
     track.dataset.external = 'true';
     video.appendChild(track);
-    track.track.mode = 'hidden';
+    applyEnglishTracks();
   } catch (error) { console.warn('English subtitles:', error.message); }
   finally {
     playback.captionLoading = false;
@@ -1557,7 +1570,7 @@ function movieCard(item) {
   return card;
 }
 let knownMovies = [];
-const MOVIE_FEED_CACHE_KEY = 'iptv.movieFeed.v1';
+const MOVIE_FEED_CACHE_KEY = 'iptv.movieFeed.providers.v2';
 let activeMovieSection = 'Home';
 let browseOrigin = null;
 let movieFeedLoaded = false;
@@ -1610,7 +1623,7 @@ async function loadMovieHome() {
   const box = $('movieRails');
   renderContinueWatching();
   const renderFeed = (feed) => {
-    knownMovies = [...new Map((feed.rails || []).flatMap(rail => rail.items || []).map(item => [item.subjectId || item.id, item])).values()];
+    knownMovies = feed.catalog || [...new Map((feed.rails || []).flatMap(rail => rail.items || []).map(item => [item.subjectId || item.id, item])).values()];
     const focused = box.contains(document.activeElement) ? document.activeElement.dataset.subject : null;
     box.innerHTML = '';
     (feed.rails || []).forEach((rail) => {
@@ -1629,6 +1642,9 @@ async function loadMovieHome() {
   };
   let cachedFeed = null;
   try { cachedFeed = JSON.parse(localStorage.getItem(MOVIE_FEED_CACHE_KEY) || 'null'); } catch (_) {}
+  if (!cachedFeed?.rails?.length) {
+    try { cachedFeed = await window.api.mbFeed({ cachedOnly: true }); } catch { /* Fetch below. */ }
+  }
   if (cachedFeed && Array.isArray(cachedFeed.rails) && cachedFeed.rails.length) {
     renderFeed(cachedFeed);
     box.insertAdjacentHTML('afterbegin', '<div class="catalog-refresh">Refreshing catalog…</div>');
@@ -1651,6 +1667,7 @@ async function loadMovieHome() {
     status.className = 'catalog-refresh';
     status.innerHTML = `${esc(e.message)} <button class="chip" id="retryMovieFeed">Retry</button>`;
     if (cachedFeed && box.children.length) {
+      box.querySelector('.catalog-refresh')?.remove();
       box.prepend(status);
     } else {
       box.innerHTML = '';
@@ -1698,6 +1715,7 @@ function renderContinueWatching() {
         for (const [episodeKey, progress] of entries) {
           if (progress.subjectId !== cw.subjectId) continue;
           if (current?.cwKey === episodeKey) suppressedProgress = episodeKey;
+          if (progress.duration && !state.episodePercent?.[episodeKey]) (state.episodePercent ||= {})[episodeKey] = Math.floor(100 * progress.position / progress.duration);
           delete state.continueWatching[episodeKey];
         }
         saveStateSoon();
@@ -1773,12 +1791,12 @@ async function openDetails(subjectId, opts) {
   dv.classList.remove('hidden');
   dv.innerHTML = '<div style="padding:16px;color:var(--muted)">Loading details…</div>';
   try {
-    const d = await window.api.mbDetails(subjectId);
+    const d = await window.api.mbDetails(subjectId, knownMovies.find(item => item.subjectId === subjectId));
     if (request !== detailsRequest) return;
     if (d && d.error) { showDetailsError(d.error, subjectId, opts); return; }
     currentDetails = d;
     d.isFav = state.favorites.includes('mb:' + d.subjectId);
-    const resume = opts.resume || Object.values(state.continueWatching || {}).filter(row => row.subjectId === subjectId)
+    const resume = opts.resume || Object.values(state.continueWatching || {}).filter(row => row.subjectId === d.subjectId)
       .sort((a, b) => b.updatedAt - a.updatedAt)[0];
     const savedSeason = resume?.season || Number(resume?.title?.match(/ S(\d+) E\d+$/)?.[1]);
     selectedSeason = d.seasons?.some(s => s.number === savedSeason) ? savedSeason : d.seasons?.[0]?.number || 1;
@@ -1823,7 +1841,7 @@ function renderDetails(d, resume) {
       <div class="ep-grid">${eps.map(ep => {
         const key = `mb:${d.subjectId}:${selectedSeason}:${ep.number}`;
         const saved = state.continueWatching[key];
-        const percent = saved?.duration ? Math.min(99, Math.floor(100 * saved.position / saved.duration)) : 0;
+        const percent = state.episodePercent?.[key] || (saved?.duration ? Math.min(99, Math.floor(100 * saved.position / saved.duration)) : 0);
         const watched = ep.watched || state.watchedEpisodes?.[key];
         return `<button class="ep-btn${watched ? ' watched' : ''}" data-ep="${ep.number}">E${ep.number}${watched ? ' ✓' : percent ? '<small>' + percent + '%</small>' : ''}</button>`;
       }).join('')}</div>
@@ -2021,7 +2039,7 @@ async function playEpisode(d, season, episode, resume) {
   const label = isSeries ? `${d.title} S${season} E${episode}` : d.title;
   const request = ++moviePlayRequest;
   const action = $('dPlay');
-  if (action) { action.disabled = true; action.textContent = 'Loading…'; }
+  if (action) { action.dataset.playRequest = String(request); action.disabled = true; action.textContent = 'Loading…'; }
   let failed = true;
   $('statusBar').textContent = 'Loading: ' + label + '…';
   try {
@@ -2069,7 +2087,7 @@ async function playEpisode(d, season, episode, resume) {
     toast('Playback failed: ' + e.message);
     $('statusBar').textContent = 'Playback failed';
   } finally {
-    if (action?.isConnected && request === moviePlayRequest) {
+    if (action?.isConnected && action.dataset.playRequest === String(request)) {
       action.disabled = false;
       action.textContent = failed ? 'Retry' : 'Playing';
       if (failed) action.onclick = () => playEpisode(d, season, episode, resume);

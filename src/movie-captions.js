@@ -10,6 +10,13 @@ function episodeNumber(row, keys, inherited) {
   return inherited;
 }
 
+function matchesEpisode(row, parent, se, ep) {
+  const seasons = ['se', 'season', 'seasonNumber'];
+  const episodes = ['ep', 'episode', 'episodeNumber'];
+  return episodeNumber(row, seasons, episodeNumber(parent, seasons)) === se &&
+    episodeNumber(row, episodes, episodeNumber(parent, episodes)) === ep;
+}
+
 function detectorCaption(detectors, se, ep) {
   function inspect(row, season, episode) {
     season = episodeNumber(row, ['se', 'season', 'seasonNumber'], season);
@@ -31,4 +38,4 @@ function detectorCaption(detectors, se, ep) {
   }
 }
 
-module.exports = { english, detectorCaption };
+module.exports = { english, detectorCaption, matchesEpisode };

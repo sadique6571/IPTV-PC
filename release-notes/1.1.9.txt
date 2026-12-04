@@ -1,5 +1,6 @@
 Movies and TV shows
 Compact poster grids, single-line titles, keyboard navigation and focus restoration. Removed Genres.
+Hindi Netflix and Prime Video discovery uses the same Pakistan catalog as Android.
 Local search matches appear first. Related Hindi titles are sorted by release date.
 Play and Resume start independently of English subtitles. Episode-specific subtitle lookup, watched marks and pause-time progress saving.
 

@@ -29,3 +29,15 @@ test('movie subtitles accept English language codes and skip empty/provider plac
   assert.equal(detectorCaption([{ extCaptions: [{ ...en, size: 12 }, { lan: 'ur', url }] }], 0, 0), undefined);
   assert.equal(detectorCaption([{ extCaptions: [en] }], 0, 0), url);
 });
+
+test('desktop discovery snapshot includes released Hindi films and shows on both rails', () => {
+  const { parseCatalog } = require('../src/provider-catalog');
+  const snapshot = require('../assets/discovery/provider-catalog.json');
+  const feed = parseCatalog(snapshot, '2026-12-04');
+  assert.equal(feed.rails.length, 2);
+  assert.ok(feed.catalog.some(item => item.type === 'movie'));
+  assert.ok(feed.catalog.some(item => item.type === 'series'));
+  assert.ok(feed.catalog.every(item => item.isHindi && item.releaseDate <= '2026-12-04'));
+  assert.equal(new Set(feed.rails.flatMap(rail => rail.items.map(item => item.subjectId))).size,
+    feed.rails.reduce((count, rail) => count + rail.items.length, 0));
+});
