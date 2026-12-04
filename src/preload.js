@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('api', {
   bundledChannels: () => ipcRenderer.invoke('channels:bundled'),
   openM3U: () => ipcRenderer.invoke('dialog:openM3U'),
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
-  mbSearch: (q, known) => ipcRenderer.invoke('mb:search', q, known),
+  mbSearch: (q, known, localOnly = false) => ipcRenderer.invoke('mb:search', q, known, localOnly),
   setMediaHeaders: (h) => ipcRenderer.invoke('media:setHeaders', h),
   mbDetails: (subjectId) => ipcRenderer.invoke('mb:details', subjectId),
   mbPlay: (args) => ipcRenderer.invoke('mb:play', args),
@@ -26,7 +26,6 @@ contextBridge.exposeInMainWorld('api', {
   removeDownload: id => ipcRenderer.invoke('downloads:remove', id),
   mbCaptions: (args) => ipcRenderer.invoke('mb:captions', args),
   mbFeed: (args) => ipcRenderer.invoke('mb:feed', args),
-  mbGenre: (genre) => ipcRenderer.invoke('mb:genre', genre),
   // YouTube live: resolve the current live video ID at play time.
   resolveYouTubeLive: (url) => ipcRenderer.invoke('yt:resolveLive', url),
   tamashaResolve: (slug) => ipcRenderer.invoke('tamasha:resolve', slug),

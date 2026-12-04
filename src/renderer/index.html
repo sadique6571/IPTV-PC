@@ -66,7 +66,6 @@
           <button class="chip active" data-movie-tab="Home" role="tab" aria-selected="true">Home</button>
           <button class="chip" data-movie-tab="Movies" role="tab" aria-selected="false">Movies</button>
           <button class="chip" data-movie-tab="TV Shows" role="tab" aria-selected="false">TV Shows</button>
-          <button class="chip" data-movie-tab="Genres" role="tab" aria-selected="false">Genres</button>
         </div>
         <div id="moviesHome">
           <div id="continueRow" class="rail hidden">
@@ -92,7 +91,7 @@
   <button class="n" aria-label="Resize top-left" title="Resize"></button>
   <button class="s" aria-label="Resize bottom-left" title="Resize"></button>
 </div>
-        <div id="movieResults" class="list hidden"></div>
+        <div id="movieResults" class="movie-grid hidden"></div>
         <div id="detailsView" class="details hidden"></div>
         <section id="downloadsView" class="view hidden" aria-label="Downloaded videos">
           <div class="downloads-heading">
@@ -120,6 +119,10 @@
         <div id="nowPlaying" class="now-playing hidden"></div>
         <div id="bigPlay" class="big-play hidden">▶</div>
         <button id="showListBtn" class="show-list hidden" title="List dikhao (L)">☰ List dikhao</button>
+        <div id="liveRecovery" class="codec-msg hidden" role="group" aria-label="Channel unavailable">
+          <span id="liveRecoveryText"></span><button id="liveRetry" class="btn">Retry</button>
+          <button id="liveNext" class="btn">Next channel</button>
+        </div>
         <div id="codecMsg" class="codec-msg hidden">
           <div class="codec-title" id="codecTitle">Ye channel MPEG-2 video hai</div>
           <div class="codec-text" id="codecText">Browser player mein iski picture nahi chal sakti — isko external player (jaise VLC) mein kholein.</div>

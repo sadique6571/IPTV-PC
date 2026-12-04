@@ -32,9 +32,9 @@ function noRecordsError() {
   return err;
 }
 
-async function login() {
+async function login(signal) {
   const res = await fetch(`${API_BASE}/v6/auth/login`, {
-    method: 'POST',
+    method: 'POST', signal,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(LOGIN_BODY),
   });
@@ -62,14 +62,14 @@ function findM3u8(node) {
   return found.find((u) => u.includes('wmsAuthSign')) || found[0] || null;
 }
 
-async function fetchChannelUrl(slug, token) {
+async function fetchChannelUrl(slug, token, signal) {
   const form = new FormData();
   form.append('slug', slug);
   form.append('type', 'channel');
   form.append('phone_details', BROWSER_UA);
   form.append('user_id', '');
   return fetch(`${API_BASE}/v6/web/get-channel-url`, {
-    method: 'POST',
+    method: 'POST', signal,
     headers: { Authorization: `Bearer ${token}` },
     body: form,
   });
@@ -77,13 +77,14 @@ async function fetchChannelUrl(slug, token) {
 
 async function resolveChannel(slug) {
   if (typeof slug !== 'string' || !slug.trim()) throw new Error('Tamasha: missing channel slug');
-  if (!cachedToken) await login();
-  let res = await fetchChannelUrl(slug, cachedToken);
+  const signal = AbortSignal.timeout(12000);
+  if (!cachedToken) await login(signal);
+  let res = await fetchChannelUrl(slug, cachedToken, signal);
   if (res.status === 401) {
     // Guest token expired (7 days) — re-login once and retry.
     cachedToken = null;
-    await login();
-    res = await fetchChannelUrl(slug, cachedToken);
+    await login(signal);
+    res = await fetchChannelUrl(slug, cachedToken, signal);
   }
   if (!res.ok) throw new Error(`Tamasha channel URL request failed (HTTP ${res.status})`);
   const json = await res.json();

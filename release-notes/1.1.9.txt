@@ -1,0 +1,11 @@
+Movies and TV shows
+Compact poster grids, single-line titles, keyboard navigation and focus restoration. Removed Genres.
+Local search matches appear first. Related Hindi titles are sorted by release date.
+Play and Resume start independently of English subtitles. Episode-specific subtitle lookup, watched marks and pause-time progress saving.
+
+Live TV
+Existing channel feeds play first where available, with Tamasha as backup. Global search includes cricket events.
+Full-screen channel switching, recovery controls and focus on the playing channel when returning to the list.
+
+Player and updates
+Quality, Audio and CC menus toggle from the same button. Installer actions fit smaller windows.

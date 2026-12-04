@@ -1,7 +1,11 @@
 name: Build and SSH-sign Windows Setup
 on:
+  pull_request:
+    branches: [main]
   push:
+    branches: [main]
     tags: ['v*']
+    paths: ['release-notes/**']
   workflow_dispatch:
 
 permissions:
@@ -10,6 +14,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -18,10 +24,14 @@ jobs:
         with:
           node-version: '24'
       - name: Validate version
+        id: version
         shell: pwsh
         run: |
           $version = node -p "require('./package.json').version"
-          if ($env:GITHUB_REF -cne "refs/tags/v$version") { throw 'Select the matching release tag.' }
+          if (($env:GITHUB_REF_TYPE -eq "tag" -or $env:GITHUB_EVENT_NAME -eq "workflow_dispatch") -and $env:GITHUB_REF -cne "refs/tags/v$version") { throw 'Select the matching release tag.' }
+          if (!(Test-Path "release-notes/$version.txt")) { throw 'Missing release notes.' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - run: node --test
       - run: npm ci
       - run: node scripts/prepare-ffmpeg.js win
       - name: Package x64 Setup for SSH signing
@@ -49,6 +59,7 @@ jobs:
           if-no-files-found: error
 
   sign:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -63,6 +74,7 @@ jobs:
           path: release
       - name: Sign and verify installer with the pinned SSH public key
         env:
+          VERSION: ${{ needs.build.outputs.version }}
           SIGNING_KEY: ${{ secrets.IPTV_SSH_SIGNING_KEY }}
         run: |
           set -euo pipefail
@@ -71,7 +83,7 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$SIGNING_KEY" | tr -d '\r' > "$key"
           unset SIGNING_KEY
-          setup="release/IPTV-Desktop-Setup-${GITHUB_REF_NAME#v}.exe"
+          setup="release/IPTV-Desktop-Setup-${VERSION}.exe"
           ssh-keygen -Y sign -f "$key" -n file "$setup"
           cp src/release-signers release/allowed_signers
           ssh-keygen -Y verify -f release/allowed_signers -I iptv-desktop -n file -s "$setup.sig" < "$setup"
@@ -80,3 +92,25 @@ jobs:
           name: ssh-signed-release
           path: release/*
           if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [build, sign]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ssh-signed-release
+          path: release
+      - name: Publish the verified Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" \
+            --title "IPTV Desktop $VERSION" --notes-file "release-notes/$VERSION.txt"
