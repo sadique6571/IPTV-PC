@@ -68,7 +68,14 @@ function matcher(query) {
         releaseDate(b.movie).localeCompare(releaseDate(a.movie)))
       .map(item => item.movie);
   }
-  return { relevance, related, rank };
+  function rankForBrowse(movies) {
+    const ranked = rank(movies);
+    const hindi = movie => movie.isHindi && relevance(movie.title) > 0;
+    const date = movie => releaseDate(movie) || String(movie.year || '');
+    return ranked.filter(hindi).sort((a, b) => date(b).localeCompare(date(a)))
+      .concat(ranked.filter(movie => !hindi(movie)));
+  }
+  return { relevance, related, rank, rankForBrowse };
 }
 
 function releaseDate(movie) {
@@ -108,7 +115,7 @@ async function searchTitles(query, known, fetchPage) {
       !candidates.some(movie => movie.isHindi && match.relevance(movie.title) >= CLOSE_MATCH)) {
     await supplement(base + ' Hindi');
   }
-  return match.rank([...remote, ...local]);
+  return match.rankForBrowse([...remote, ...local]);
 }
 
 module.exports = { hasHindiAudio, matcher, searchTitles };

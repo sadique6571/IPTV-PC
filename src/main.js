@@ -11,6 +11,7 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 
 const moviebox = require('./moviebox');
+const providerCatalog = require('./provider-catalog');
 const { defaultName, saveMovie } = require('./movie-download');
 const { createDownloadLibrary } = require('./download-library');
 const updater = require('./updater');
@@ -337,10 +338,17 @@ ipcMain.handle('media:setHeaders', (_e, h) => {
   mediaHeaders = (h && h.host) ? { host: h.host, referer: h.referer || '', cookie: h.cookie || '' } : null;
   return true;
 });
-ipcMain.handle('mb:search', (_e, q, known) => moviebox.search(q, Array.isArray(known)
-  ? known.slice(0, 500).filter(movie => typeof movie?.title === 'string' && typeof movie.subjectId === 'string')
-  : []));
-ipcMain.handle('mb:details', (_e, subjectId) => moviebox.getDetails(subjectId));
+const { matcher } = require('./movie-search');
+ipcMain.handle('mb:search', (_e, q, known, localOnly) => {
+  const catalog = Array.isArray(known) ? known.slice(0, 500).filter(movie =>
+    typeof movie?.title === 'string' && typeof movie.subjectId === 'string') : [];
+  if (localOnly) {
+    const match = matcher(q);
+    return { results: match.rankForBrowse(catalog.filter(movie => match.relevance(movie.title) > 0)) };
+  }
+  return moviebox.search(q, catalog);
+});
+ipcMain.handle('mb:details', (_e, subjectId, hint) => moviebox.catalogDetails(subjectId, hint));
 ipcMain.handle('mb:play', (_e, args) => moviebox.getPlayStreams(args));
 let downloadChoices = [];
 let qualityLookup = 0;
@@ -423,5 +431,4 @@ ipcMain.handle('downloads:remove', (event, id) => {
   movieLibrary().remove(id);
 });
 ipcMain.handle('mb:captions', (_e, args) => moviebox.getEnglishCaptions(args));
-ipcMain.handle('mb:feed', (_e, args) => moviebox.getFeed(args || {}));
-ipcMain.handle('mb:genre', (_e, genre) => moviebox.getGenre(genre));
+ipcMain.handle('mb:feed', (_e, args) => providerCatalog.getFeed(args || {}));

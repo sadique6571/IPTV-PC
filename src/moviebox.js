@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { app } = require('electron');
-const { hasHindiAudio, searchTitles } = require('./movie-search');
+const { hasHindiAudio, matcher, searchTitles } = require('./movie-search');
 
 // ---------- constants (verbatim from MovieBox.kt) ----------
 const BASE = '/wefeed-mobile-bff';
@@ -343,26 +343,6 @@ function parseSearchMovie(s) {
     genres,
   };
 }
-function subjectsFrom(data) {
-  const out = [];
-  if (!data || typeof data !== 'object') return out;
-  const results = data.results;
-  if (Array.isArray(results)) {
-    for (const g of results) {
-      const subjects = g && g.subjects;
-      if (!Array.isArray(subjects)) continue;
-      for (const s of subjects) { const m = parseSearchMovie(s); if (m) out.push(m); }
-    }
-    if (out.length) return out;
-  }
-  for (const key of ['list', 'subjects', 'items', 'data']) {
-    const arr = data[key];
-    if (!Array.isArray(arr)) continue;
-    for (const s of arr) { const m = parseSearchMovie(s); if (m) out.push(m); }
-    if (out.length) return out;
-  }
-  return out;
-}
 function detailPageUrl(subjectId, detailPath) {
   return `https://themoviebox.xyz/movies/${detailPath}?id=${subjectId}&type=/movie/detail&detailSe=&detailEp=&lang=en`;
 }
@@ -386,7 +366,25 @@ async function search(query, known = []) {
     return { error: `Search failed: ${e.message}` };
   }
 }
-async function getDetails(subjectId) {
+const detailCache = new Map();
+const detailLoads = new Map();
+function getDetails(subjectId) {
+  const cached = detailCache.get(subjectId);
+  if (cached && Date.now() < cached.expires) return Promise.resolve(cached.details);
+  if (!detailLoads.has(subjectId)) {
+    const load = fetchDetails(subjectId).then(details => {
+      if (!details.error && (details.type !== 'series' || details.seasons?.length)) {
+        detailCache.delete(subjectId);
+        detailCache.set(subjectId, { details, expires: Date.now() + 5 * 60_000 });
+        if (detailCache.size > 64) detailCache.delete(detailCache.keys().next().value);
+      }
+      return details;
+    }).finally(() => detailLoads.delete(subjectId));
+    detailLoads.set(subjectId, load);
+  }
+  return detailLoads.get(subjectId);
+}
+async function fetchDetails(subjectId) {
   try {
     const data = await request('GET', `${BASE}/subject-api/get?subjectId=${urlEncode(subjectId)}`, null);
     const subject = (data && data.subject) || data || {};
@@ -476,17 +474,13 @@ async function seasons(subjectId) {
     if (parsed.length) return parsed;
   } catch (_) { /* fall through */ }
   const pairs = new Set();
-  for (let page = 1; page <= 2; page++) {
-    try {
-      const data = await request('GET', `${BASE}/subject-api/resource?subjectId=${urlEncode(subjectId)}&page=${page}&perPage=20`, null);
-      const items = (data && data.list) || [];
-      if (!items.length) break;
-      for (const item of items) {
-        const se = longValue(item, 'se');
-        const ep = longValue(item, 'ep');
-        if (se > 0 && ep > 0) pairs.add(`${se}:${ep}`);
-      }
-    } catch (_) { break; }
+  const pages = await Promise.allSettled([1, 2].map(page =>
+    request('GET', `${BASE}/subject-api/resource?subjectId=${urlEncode(subjectId)}&page=${page}&perPage=20`, null)));
+  for (const page of pages) {
+    for (const item of page.status === 'fulfilled' ? page.value?.list || [] : []) {
+      const se = longValue(item, 'se'), ep = longValue(item, 'ep');
+      if (se > 0 && ep > 0) pairs.add(`${se}:${ep}`);
+    }
   }
   const bySeason = {};
   for (const key of pairs) {
@@ -646,13 +640,53 @@ function toSources(streams) {
 }
 
 // ---------- public API (called from main.js IPC) ----------
+function episodeFiles(rows, parent, se, ep, referer) {
+  const found = [];
+  for (const row of rows || []) {
+    if (matchesEpisode(row, parent, se, ep)) {
+      const url = [row.downloadUrl, row.url, row.resourceLink].find(value => /^https?:\/\//i.test(value));
+      if (url && !isDeprecationNoticeUrl(url) && !CAM_TITLE_REGEX.test(row.title || row.fileName || '')) {
+        found.push({ url, resolution: Number(row.resolution) || resolutionFromSourceLink(row.resourceLink || ''),
+          headers: { 'User-Agent': USER_AGENT, Referer: referer } });
+      }
+    }
+    if (Array.isArray(row.resolutionList)) found.push(...episodeFiles(row.resolutionList, row, se, ep, referer));
+  }
+  return found;
+}
+async function episodeResources(subjectId, se, ep, detailPath) {
+  const referer = detailPageUrl(subjectId, detailPath);
+  const details = await getDetails(subjectId);
+  const cached = episodeFiles(details.detectors, null, se, ep, referer);
+  if (cached.length) return cached;
+  for (let page = 1; page <= 5; page++) {
+    const data = await request('GET', `${BASE}/subject-api/resource?subjectId=${urlEncode(subjectId)}&se=${se}&ep=${ep}&page=${page}&perPage=20`, null);
+    if (!data?.list?.length) break;
+    const rows = data.list.filter(row => matchesEpisode(row, null, se, ep));
+    const sources = episodeFiles(rows, null, se, ep, referer);
+    for (const row of rows) {
+      const id = idString(row, 'resourceId', 'id');
+      if (!id || id === '0') continue;
+      const detectors = (details.detectors || []).filter(det => String(det.resourceId) === id);
+      sources.push(...episodeFiles(detectors, row, se, ep, referer));
+    }
+    if (sources.length) return sources;
+  }
+  return [];
+}
 async function getPlayStreams({ subjectId, se, ep, detailPath }) {
   const isSeries = se != null && ep != null && (se > 0 || ep > 0);
   try {
     let streams = [];
     if (isSeries) {
-      streams = await playInfoStreams(subjectId, se, ep);
-      if (!streams.length) streams = await h5PlayStreams(subjectId, se, ep, detailPath);
+      const paths = [playInfoStreams(subjectId, se, ep)];
+      if (detailPath) paths.push(h5PlayStreams(subjectId, se, ep, detailPath));
+      streams = await Promise.any(paths.map(async path => {
+        const list = await path;
+        if (!list.length) throw Error('No episode streams');
+        return list;
+      })).catch(() => []);
+      if (!streams.length) streams = await episodeResources(subjectId, se, ep, detailPath);
     } else {
       const details = await getDetails(subjectId);
       if (details.error) return { error: details.error };
@@ -668,7 +702,7 @@ async function getPlayStreams({ subjectId, se, ep, detailPath }) {
     const best = sources[sources.length - 1];
     return {
       sources,
-      streamId: firstId,
+      streamId: best.id || firstId,
       referer: (best.headers && best.headers.Referer) || '',
       cookie: (best.headers && best.headers.Cookie) || '',
     };
@@ -696,8 +730,29 @@ function srtToVtt(srt) {
   }
   return out.join('\n');
 }
-async function getEnglishCaptions({ streamId, subjectId, detailPath }) {
-  if (!streamId || !subjectId || !detailPath) return { error: 'Missing caption parameters.' };
+const { english, detectorCaption, matchesEpisode } = require('./movie-captions');
+async function captionFile(url) {
+  try {
+    if (!/^https?:\/\//i.test(url)) return null;
+    const response = await fetch(url, { signal: AbortSignal.timeout(18000) });
+    if (!response.ok) return null;
+    const raw = (await response.text()).trim();
+    const vtt = raw.startsWith('WEBVTT') ? raw : srtToVtt(raw);
+    return /\d+:\d{2}.*-->/.test(vtt) ? { vtt } : null;
+  } catch { return null; }
+}
+async function getEnglishCaptions({ streamId, subjectId, detailPath, se = 0, ep = 0 }) {
+  const details = await getDetails(subjectId);
+  const detector = detectorCaption(details.detectors, se, ep);
+  if (detector) {
+    const file = await captionFile(detector);
+    if (file) return file;
+  }
+  if (!streamId && detailPath) {
+    const streams = await h5PlayStreams(subjectId, se, ep, detailPath);
+    streamId = streams.find(stream => stream.id)?.id;
+  }
+  if (!streamId || !subjectId || !detailPath) return { error: 'No English subtitles supplied.' };
   for (const host of CAPTION_HOSTS) {
     const url = `${host}/wefeed-h5api-bff/subject/caption?format=MP4&id=${urlEncode(streamId)}&subjectId=${urlEncode(subjectId)}&detailPath=${urlEncode(detailPath)}`;
     let res;
@@ -717,129 +772,35 @@ async function getEnglishCaptions({ streamId, subjectId, detailPath }) {
     try { json = await res.json(); } catch (_) { continue; }
     const captions = (json && json.data && json.data.captions) || [];
     for (const cap of captions) {
-      if (String(cap.lan || '').toLowerCase() !== 'en') continue;
-      const capUrl = cap.url || '';
-      if (!capUrl || !capUrl.startsWith('http')) continue;
-      try {
-        const srtRes = await fetch(capUrl, { signal: AbortSignal.timeout(15000) });
-        if (!srtRes.ok) return { error: 'Caption file unavailable.' };
-        const srt = await srtRes.text();
-        return { vtt: srtToVtt(srt) };
-      } catch (_) { return { error: 'Caption download failed.' }; }
+      if (!english(cap)) continue;
+      const file = await captionFile(cap.url);
+      if (file) return file;
     }
-    return { error: 'No English captions for this title.' };
   }
-  return { error: 'Caption service unreachable.' };
+  return { error: 'English subtitles unavailable.' };
 }
 
-// ---------- home feeds ----------
-async function homeFeed(tabId) {
-  try {
-    const data = await request('GET', `${BASE}/tab-operating?page=1&tabId=${tabId}&version=`, null);
-    const items = (data && data.items) || [];
-    const sections = [];
-    for (const item of items) {
-      const title = item.title || item.name || item.moduleTitle || item.tabName || '';
-      const movies = [];
-      const seen = new Set();
-      const collect = (arr) => {
-        if (!Array.isArray(arr)) return;
-        for (const s of arr) {
-          const subj = s && s.subject ? s.subject : s;
-          const m = parseSearchMovie(subj);
-          if (m && !seen.has(m.subjectId)) { seen.add(m.subjectId); movies.push(m); }
-        }
-      };
-      collect(item.subjects);
-      collect(item.banner && item.banner.banners);
-      collect(item.customData && item.customData.items);
-      if (title && movies.length) sections.push({ title, movies });
-    }
-    return sections;
-  } catch (_) { return []; }
-}
-async function listMovies(genre, sort, page = 1) {
-  const body = JSON.stringify({ tabId: 2, page, perPage: 20, classify: 'All', country: 'All', genre: genre || 'All', sort: sort || 'Newest', year: 'All' });
-  const data = await request('POST', `${BASE}/subject-api/list`, body);
-  return subjectsFrom(data);
-}
-function byYearDesc(list) {
-  return [...list].sort((a, b) => String(b.releaseDate || '').localeCompare(String(a.releaseDate || '')) ||
-    (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0));
-}
-async function getFeed() {
-  try {
-    const [fresh, trend, picks, series] = await Promise.all([
-      (async () => {
-        try {
-          const pages = await Promise.allSettled([1, 2, 3, 4, 5].map((page) => listMovies('All', 'Newest', page)));
-          const list = pages.flatMap((page) => page.status === 'fulfilled' ? page.value : []).filter((m) => m.type === 'movie');
-          if (list.length) return byYearDesc(list).slice(0, 20);
-        } catch (_) {}
-        const feed = [...await homeFeed(0), ...await homeFeed(2)].flatMap((s) => s.movies);
-        const recent = feed.filter((m) => m.type === 'movie' && (m.year === '2026' || m.year === '2025'));
-        const deduped = [...new Map(recent.map((m) => [m.subjectId, m])).values()];
-        if (deduped.length) return byYearDesc(deduped).slice(0, 20);
-        return byYearDesc([...new Map(feed.filter((m) => m.type === 'movie').map((m) => [m.subjectId, m])).values()]).slice(0, 20);
-      })(),
-      (async () => {
-        try {
-          const body = JSON.stringify({ page: 1, perPage: 20 });
-          const data = await request('POST', `${BASE}/subject-api/trending/v2`, body);
-          return subjectsFrom(data).filter((m) => m.type === 'movie').slice(0, 20);
-        } catch (_) { return []; }
-      })(),
-      (async () => {
-        for (const [pathSuffix, body] of [
-          [`${BASE}/subject-api/daily-movie-rec`, '{}'],
-          [`${BASE}/subject-api/top-rec`, JSON.stringify({ page: 1, perPage: 20 })],
-        ]) {
-          try {
-            const data = await request('POST', pathSuffix, body);
-            const list = subjectsFrom(data).filter((m) => m.type === 'movie');
-            if (list.length) return list.slice(0, 20);
-          } catch (_) { /* try next */ }
-        }
-        return [];
-      })(),
-      (async () => {
-        const feed = [...await homeFeed(0), ...await homeFeed(5), ...await homeFeed(19)].flatMap((s) => s.movies);
-        return [...new Map(feed.filter((m) => m.type === 'series').map((m) => [m.subjectId, m])).values()].slice(0, 20);
-      })(),
-    ]);
-    // Keep the browsing catalog in Hindi; the upstream feed otherwise mixes
-    // French and other language titles into the same rails.
-    const hindiOnly = (items) => items.filter((m) => m.isHindi || /[\[(]\s*(hindi|हिंदी|हिन्दी)(?:\s+(?:dubbed|dub))?\s*[\])]/i.test(m.title));
-    const hindiTrend = hindiOnly(trend);
-    const hindiPicks = hindiOnly(picks);
-    let hindiFresh = byYearDesc(hindiOnly(fresh));
-    const hindiSeries = byYearDesc(hindiOnly(series));
-    if (!hindiFresh.length) {
-      try { hindiFresh = byYearDesc((await searchTitles('Hindi', [], searchPage)).filter((m) => m.type === 'movie' && m.isHindi)); }
-      catch (_) { /* retain other feed rails if search is unavailable */ }
-    }
-    const recommended = [...new Map([...hindiTrend, ...hindiPicks].map((m) => [m.subjectId, m])).values()];
-    const pickIds = new Set(recommended.map((m) => m.subjectId));
-    const rails = [];
-    if (hindiTrend.length) rails.push({ title: 'Hindi Trending', items: byYearDesc(hindiTrend).slice(0, 10) });
-    if (hindiPicks.length) rails.push({ title: 'Hindi Picks', items: byYearDesc(hindiPicks) });
-    const freshFiltered = hindiFresh.filter((m) => !pickIds.has(m.subjectId));
-    if (freshFiltered.length) rails.push({ title: 'New Release', items: freshFiltered });
-    if (recommended.length) rails.push({ title: 'Recommended', items: recommended });
-    if (hindiSeries.length) rails.push({ title: 'Hindi TV Shows', items: hindiSeries });
-    return { rails };
-  } catch (e) {
-    return { error: `Feed failed: ${e.message}` };
+// Resolve discovery metadata once per exact title, year and kind.
+const resolvedTitles = new Map();
+async function catalogDetails(subjectId, hint) {
+  if (!String(subjectId).startsWith('jw:')) return getDetails(subjectId);
+  if (hint?.subjectId !== subjectId || typeof hint.title !== 'string' || !hint.year) return { error: 'Title unavailable.' };
+  let id = resolvedTitles.get(subjectId);
+  if (!id) {
+    const match = matcher(hint.title);
+    const choose = rows => rows.find(item => item.type === hint.type && item.year === hint.year && match.relevance(item.title) === 5);
+    const query = hint.title.slice(0, 200);
+    const first = await searchPage(query, 1);
+    let movie = choose(match.rank(first));
+    if (!movie) movie = choose(await searchTitles(query, [], (term, page) =>
+      term === query && page === 1 ? Promise.resolve(first) : searchPage(term, page)));
+    if (!movie) return { error: 'No matching playable edition for this title and year.' };
+    id = movie.subjectId;
+    if (resolvedTitles.size >= 300) resolvedTitles.delete(resolvedTitles.keys().next().value);
+    resolvedTitles.set(subjectId, id);
   }
+  const details = await getDetails(id);
+  if (details.error) { resolvedTitles.delete(subjectId); return details; }
+  return { ...details, poster: details.poster || hint.poster };
 }
-
-const GENRES = ['Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller'];
-async function getGenre(genre) {
-  const allowed = GENRES.find((item) => item.toLowerCase() === String(genre || '').toLowerCase());
-  if (!allowed) return [];
-  const pages = await Promise.allSettled([1, 2, 3].map((page) => listMovies(allowed, 'Newest', page)));
-  const items = pages.flatMap((page) => page.status === 'fulfilled' ? page.value : []);
-  return byYearDesc(items.filter((m) => m.isHindi && m.type === 'movie'));
-}
-
-module.exports = { search, getDetails, getPlayStreams, getEnglishCaptions, getFeed, getGenre };
+module.exports = { search, getDetails, catalogDetails, getPlayStreams, getEnglishCaptions };

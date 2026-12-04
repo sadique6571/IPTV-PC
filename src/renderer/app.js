@@ -67,7 +67,7 @@ function saveStateSoon() {
 // ---------- channels ----------
 async function loadChannels() {
   if (state.customPlaylist && state.customPlaylist.channels) {
-    channels = state.customPlaylist.channels;
+    channels = state.customPlaylist.channels.map(channel => ({ ...channel }));
     $('statusBar').textContent = `Playlist: ${state.customPlaylist.path} — ${channels.length} channels`;
   } else {
     const text = await window.api.bundledChannels();
@@ -86,14 +86,13 @@ async function loadChannels() {
   let tamashaFallbacks = {};
   try { tamashaFallbacks = await window.api.tamashaFallbacks() || {}; } catch (_) {}
   const tamashaBySlug = new Map(TAMASHA_CHANNELS.map(item => [item.slug, item]));
-  // The selected 30 channels use Tamasha as primary. Other verified M3U
-  // channels remain available, and the replaced original URLs stay in the
-  // fallback map for automatic recovery.
   for (const channel of channels) {
-    const backup = tamashaFallbacks[channelCatalogKey(channel.name)];
-    if (channel.tamasha && channel.tamashaPrimary === false) {
+    const legacy = state.customPlaylist ? null : tamashaFallbacks[channelCatalogKey(channel.name)];
+    if (channel.tamasha && (channel.tamashaPrimary === false || legacy)) {
+      channel.primaryUrl = channel.tamashaPrimary === false ? channel.url : legacy;
       channel.fallbackUrl = 'tamasha://' + channel.tamasha;
-    } else if (channel.tamasha && backup) channel.fallbackUrl = backup;
+      channel.tamashaPrimary = false;
+    }
     const provider = channel.tamasha && tamashaBySlug.get(channel.tamasha);
     if (provider && provider.free === '0') channel.tamashaPremium = true;
   }
@@ -109,7 +108,7 @@ async function loadChannels() {
     channels.push({ name: t.name, url: 'tamasha://' + t.slug,
       logo: t.logo ? '../../assets/' + t.logo : '', group: inferTamashaGroup(t.name), country: 'PK',
       tamasha: t.slug, tamashaPremium: t.free === '0',
-      ...(tamashaFallbacks[channelCatalogKey(t.name)] ? { fallbackUrl: tamashaFallbacks[channelCatalogKey(t.name)] } : {}) });
+      ...(tamashaFallbacks[channelCatalogKey(t.name)] ? { primaryUrl: tamashaFallbacks[key], fallbackUrl: 'tamasha://' + t.slug, tamashaPrimary: false } : {}) });
     knownNames.add(key);
   }
   // Keep Tamasha-backed channels at the top of the main All list. Events
@@ -229,13 +228,13 @@ function isFav(ch) { return state.favorites.includes(ch.url); }
 function applyChannelFilter(keepFocusUrl) {
   const q = $('tvSearch').value.trim().toLowerCase();
   filtered = channels.filter((c) => {
+    if (q) return c.name.toLowerCase().includes(q) || normGroup(c.group).toLowerCase().includes(q);
     if (c.cricketEvent && activeCategory !== 'Cricket Events') return false;
     if (activeCategory === '★ Favorites') { if (!isFav(c)) return false; }
     else if (activeCategory !== 'All' && normGroup(c.group) !== activeCategory) return false;
-    if (q && !c.name.toLowerCase().includes(q)) return false;
     return true;
   });
-  if (activeCategory === 'All' || activeCategory === 'General') {
+  if (!state.channelOrder && (activeCategory === 'All' || activeCategory === 'General')) {
     filtered.sort((a, b) =>
       (TAMASHA_GENERAL_RANK.get(channelCatalogKey(a.name)) ?? Number.MAX_SAFE_INTEGER) -
       (TAMASHA_GENERAL_RANK.get(channelCatalogKey(b.name)) ?? Number.MAX_SAFE_INTEGER));
@@ -262,14 +261,16 @@ function renderChannelList() {
     const row = document.createElement('button');
     row.className = 'row' + (i === focusIndex ? ' focused' : '');
     row.dataset.idx = i;
+    row.onfocus = () => { focusIndex = i; };
     row.innerHTML = `${logoHtml(ch)}<span class="name">${esc(ch.name)}</span>` +
       `<span class="meta">${esc(ch.group || '')}</span>` +
       `<span class="fav" title="Favorite">${isFav(ch) ? '★' : '☆'}</span>`;
     row.onclick = (e) => {
       if (e.target.classList.contains('fav')) { toggleFav(ch); return; }
       focusIndex = i;
-      renderChannelList();
       playChannel(ch);
+      renderChannelList();
+      list.children[i]?.focus({ preventScroll: true });
     };
     // Drag-and-drop reorder (mouse): drag a row onto another row to
     // move it there; the drop position (before/after) follows the
@@ -459,8 +460,7 @@ function attachSource(url, options = {}) {
           try { hls.recoverMediaError(); } catch (_) {}
           toast('Dobara koshish ho rahi hai…');
         } else {
-          if (fallbackTamashaChannel(current && current.channel, 'Tamasha stream fail hua; backup source try ho raha hai…')) return;
-          toast('Stream error: ' + (data.details || 'playback failed'));
+          reportStreamFailure('Stream error: ' + (data.details || 'playback failed'));
         }
         return;
       }
@@ -484,13 +484,11 @@ function attachSource(url, options = {}) {
           return;
         }
         // Retries exhausted — only now show the dead error.
-        if (fallbackTamashaChannel(current && current.channel, 'Tamasha stream fail hua; backup source try ho raha hai…')) return;
-        toast('Stream error: ' + (data.details || 'playback failed'));
+        reportStreamFailure('Stream error: ' + (data.details || 'playback failed'));
         return;
       }
       // Other fatal types (KEY_SYSTEM_ERROR etc.): nothing safe to retry.
-      if (fallbackTamashaChannel(current && current.channel, 'Tamasha stream fail hua; backup source try ho raha hai…')) return;
-      toast('Stream error: ' + (data.details || 'playback failed'));
+      reportStreamFailure('Stream error: ' + (data.details || 'playback failed'));
     });
   } else if (isMp4 || options.local) {
     video.src = url;
@@ -661,7 +659,11 @@ function handleMp4NoFrames(url) {
   handleUnplayableSource(target, 'movie');
 }
 function playSource(url, opts) {
+  hideLiveRecovery();
+  saveMovieProgress(true);
+  clearMovieCaptions();
   opts = opts || {};
+  closePopup(false);
   clearTamashaWatchdog();
   cancelLiveBuffer();
   // A fresh explicit play gets a fresh transcode attempt (a transient
@@ -682,17 +684,24 @@ function playSource(url, opts) {
     np.classList.remove('hidden');
   }
   if (opts.resumeAt) {
+    const playback = current;
     video.addEventListener('loadedmetadata', function once() {
       video.removeEventListener('loadedmetadata', once);
+      if (current !== playback) return;
       try { video.currentTime = Math.min(opts.resumeAt, Math.max(0, video.duration - 5)); } catch (_) {}
     });
   }
   updateUpNext();
 }
 function playChannel(ch) {
+  if (!ch) return;
+  hideLiveRecovery();
+  saveMovieProgress(true);
+  clearMovieCaptions();
   clearTamashaWatchdog();
   moviePlayRequest++;
   if (ch) ch.fallbackTried = false;
+  hideYouTubeEmbed();
   if (ch.tamasha || ch.url.startsWith('tamasha://')) {
     playTamashaChannel(ch);
     return;
@@ -715,23 +724,24 @@ function playChannel(ch) {
 
 async function playTamashaChannel(ch) {
   const request = moviePlayRequest;
+  if (ch.tamashaPrimary === false) {
+    const url = ch.primaryUrl || ch.url;
+    const web = parseYouTubeSource(url);
+    if (web) { playWebChannel(ch, web); return; }
+    window.api.setMediaHeaders(null);
+    playSource(url, {
+      title: ch.name, meta: { kind: 'tv', channel: ch, channelIndex: channels.indexOf(ch) },
+      sources: [{ label: 'Primary', url }],
+    });
+    $('statusBar').textContent = 'Playing: ' + ch.name;
+    armTamashaWatchdog(ch, request);
+    return;
+  }
   if (ch.tamashaPremium) {
     const msg = 'Tamasha subscription chahiye — ' + ch.name + ' Premium hai';
     if (fallbackTamashaChannel(ch, msg + '; backup source try ho raha hai…')) return;
     $('statusBar').textContent = ch.name + ' - ' + msg;
-    toast(msg, 5000);
-    return;
-  }
-  if (ch.tamashaPrimary === false) {
-    const idx = channels.indexOf(ch);
-    window.api.setMediaHeaders(null);
-    playSource(ch.url, {
-      title: ch.name,
-      meta: { kind: 'tv', channel: ch, channelIndex: idx },
-      sources: [{ label: '720p primary', url: ch.url }],
-    });
-    $('statusBar').textContent = 'Playing: ' + ch.name + ' (720p primary)';
-    armTamashaWatchdog(ch, request);
+    showLiveRecovery(ch, msg);
     return;
   }
   $('statusBar').textContent = 'Tamasha: ' + ch.name + ' load ho raha hai…';
@@ -756,12 +766,29 @@ async function playTamashaChannel(ch) {
       ? (ch.cricketEvent ? 'Event filhaal available nahi; mumkin hai abhi live na hua ho.' : 'Channel filhaal available nahi. Tamasha ki availability aur region check karein.')
       : 'Tamasha: ' + (message || 'could not load this channel');
     $('statusBar').textContent = ch.name + ' - ' + note;
-    toast(note, 5000);
+    showLiveRecovery(ch, note);
   }
+}
+function hideLiveRecovery() { $('liveRecovery').classList.add('hidden'); }
+function reportStreamFailure(reason) {
+  if (current?.kind === 'tv' && current.channel) {
+    if (!fallbackTamashaChannel(current.channel, 'Trying backup source…')) showLiveRecovery(current.channel, reason);
+  } else toast(reason);
+}
+function showLiveRecovery(ch, message) {
+  $('liveRecoveryText').textContent = message;
+  $('liveRetry').onclick = () => playChannel(ch);
+  $('liveNext').onclick = () => {
+    const list = filtered.includes(ch) ? filtered : channels;
+    playChannel(list[(list.indexOf(ch) + 1) % list.length]);
+  };
+  $('liveRecovery').classList.remove('hidden');
+  if (document.fullscreenElement) $('liveRetry').focus();
 }
 function fallbackTamashaChannel(ch, message) {
   if (!ch || !ch.tamasha || !ch.fallbackUrl || ch.fallbackTried) return false;
-  if (ch.tamashaPrimary === false) message = 'Geo ka 720p link nahi chala — Tamasha source try kar raha hoon…';
+  if (ch.fallbackUrl.startsWith('tamasha://') && ch.tamashaPremium) return false;
+  if (ch.tamashaPrimary === false) message = ch.name + ' — trying Tamasha backup…';
   ch.fallbackTried = true;
   const idx = channels.indexOf(ch);
   window.api.setMediaHeaders(null);
@@ -783,10 +810,11 @@ function fallbackTamashaChannel(ch, message) {
     }).catch((error) => {
       if (request !== moviePlayRequest || current?.channel !== ch) return;
       const note = ch.tamashaPrimary === false
-        ? 'Geo ka 720p aur Tamasha dono stream nahi chal rahe — network check karein.'
+        ? 'Primary aur Tamasha backup dono filhaal available nahi.'
         : 'Tamasha aur purana fallback dono nahi chal rahe — network check karein.';
       $('statusBar').textContent = ch.name + ' - ' + note;
       toast(note, 5000);
+      showLiveRecovery(ch, note);
       console.warn('Tamasha fallback failed:', error);
     });
     return true;
@@ -812,10 +840,10 @@ function armTamashaWatchdog(ch, request) {
   tamashaWatchdog = setTimeout(() => {
     tamashaWatchdog = null;
     if (request !== moviePlayRequest || current?.channel !== ch || currentStreamUrl !== source ||
-        ch.fallbackTried || video.paused || document.visibilityState !== 'visible') return;
+        ch.fallbackTried || (video.paused && video.readyState >= 2) || document.visibilityState !== 'visible') return;
     const healthy = video.readyState >= 3 && video.currentTime > startTime;
     if (!healthy) fallbackTamashaChannel(ch, 'Tamasha link slow hai — backup source chala raha hoon…');
-  }, 25000);
+  }, 12000);
 }
 // ---------- YouTube playback ----------
 // Channel IDs are stable (unlike live video IDs, which change on every
@@ -890,6 +918,10 @@ async function playWebChannel(ch, source) {
     const embed = videoId
       ? `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`
       : channelId && `https://www.youtube.com/embed/live_stream?channel=${channelId}&autoplay=1`;
+    if (!videoId && ch.fallbackUrl?.startsWith('tamasha://') && !ch.tamashaPremium) {
+      current = { kind: 'tv', channel: ch };
+      if (fallbackTamashaChannel(ch, 'Trying backup source…')) return;
+    }
     if (embed) {
       showYouTubeEmbed(embed, ch);
       return;
@@ -901,7 +933,7 @@ async function playWebChannel(ch, source) {
     toast(message);
     return;
   }
-  window.api.openExternal(ch.url);
+  window.api.openExternal(ch.primaryUrl || ch.url);
   $('statusBar').textContent = 'Browser: ' + ch.name;
 }
 function cancelLiveBuffer() {
@@ -962,7 +994,7 @@ function startLiveBuffer(recording = false) {
     $('statusBar').textContent = recording ? 'Recording ' + session.channel.name :
       result.exact ? 'Paused · live TV is being saved' : 'Pause point expired · earliest saved video is ready';
     updateRecordButton();
-    if (session.wantsPlayback) resumeLiveBuffer(session);
+    if (session.wantsPlayback || session.seekOffset) resumeLiveBuffer(session, !session.wantsPlayback);
   }).catch(failed);
 }
 
@@ -970,9 +1002,9 @@ function resumeVideo() {
   video.play().catch(() => toast('Press play to start'));
 }
 
-async function resumeLiveBuffer(session) {
+async function resumeLiveBuffer(session, seekOnly = false) {
   if (!session.result) {
-    session.wantsPlayback = true;
+    if (!seekOnly) session.wantsPlayback = true;
     toast('Preparing the live buffer…');
     return;
   }
@@ -986,8 +1018,9 @@ async function resumeLiveBuffer(session) {
   if (!result?.url) { resumeVideo(); return; }
   session.active = true;
   $('btnLive').classList.remove('hidden');
-  attachSource(result.url, { buffered: true, offset: result.offset });
-  resumeVideo();
+  const offset = Math.max(0, result.offset + (session.seekOffset || 0));
+  attachSource(result.url, { buffered: true, offset });
+  if (!seekOnly || session.wantsPlayback) resumeVideo();
   $('statusBar').textContent = 'Playing saved live TV: ' + session.channel.name;
 }
 
@@ -1011,6 +1044,11 @@ function seekWindow() {
   return ranges.length ? [ranges.start(0), ranges.end(ranges.length - 1)] : null;
 }
 function seekBy(sec) {
+  if (liveBuffer && !liveBuffer.active && video.paused) {
+    liveBuffer.seekOffset = (liveBuffer.seekOffset || 0) + sec;
+    resumeLiveBuffer(liveBuffer, true);
+    return;
+  }
   const range = seekWindow();
   if (!range) { toast('This stream is not seekable yet'); return; }
   video.currentTime = Math.max(range[0], Math.min(range[1] - 0.05, video.currentTime + sec));
@@ -1044,19 +1082,19 @@ video.addEventListener('timeupdate', () => {
   } else {
     $('timeRead').textContent = fmt(video.currentTime) + ' / LIVE';
   }
-  // Continue Watching save (movies only, every ~5s via throttle)
-  if (current && current.kind === 'movie' && current.cwKey && current.cwKey !== suppressedProgress) {
-    if (!video._lastSave || Date.now() - video._lastSave > 5000) {
-      video._lastSave = Date.now();
-      state.continueWatching[current.cwKey] = Object.assign({}, state.continueWatching[current.cwKey], {
-        position: Math.floor(video.currentTime),
-        duration: isFinite(video.duration) ? Math.floor(video.duration) : 0,
-        updatedAt: Date.now(),
-      });
-      saveStateSoon();
-    }
-  }
+  saveMovieProgress(false);
 });
+function saveMovieProgress(force) {
+  if (current?.kind !== 'movie' || !current.cwKey || current.cwKey === suppressedProgress || video.ended ||
+      video.readyState < 1 || video.currentTime < 1 || !Number.isFinite(video.duration)) return;
+  const saved = state.continueWatching[current.cwKey];
+  if (!saved || (!force && Date.now() - (current.lastSave || 0) < 5000)) return;
+  current.lastSave = Date.now();
+  Object.assign(saved, { position: Math.floor(video.currentTime), duration: Math.floor(video.duration), updatedAt: current.lastSave });
+  if (current.ep) (state.episodePercent ||= {})[current.cwKey] = Math.min(99, Math.max(1, Math.floor(100 * saved.position / saved.duration)));
+  if (force) { clearTimeout(saveTimer); window.api.saveState(state); }
+  else saveStateSoon();
+}
 video.addEventListener('loadedmetadata', () => {
   const dur = video.duration;
   $('timeRead').textContent = isFinite(dur) ? '0:00 / ' + fmt(dur) : '0:00 / LIVE';
@@ -1065,7 +1103,17 @@ video.addEventListener('ended', () => {
   $('btnPlay').textContent = '▶';
   $('bigPlay').classList.remove('hidden');
   if (current && current.kind === 'movie' && current.cwKey) {
+    if (current.ep) (state.watchedEpisodes ||= {})[current.cwKey] = true;
     delete state.continueWatching[current.cwKey];
+    const next = adjacentEpisode(current, 1);
+    if (next && current.cwKey !== suppressedProgress) {
+      const d = current.subject;
+      const key = `mb:${d.subjectId}:${next.se}:${next.ep}`;
+      state.continueWatching[key] = { subjectId: d.subjectId, title: `${d.title} S${next.se} E${next.ep}`,
+        poster: d.poster, season: next.se, episode: next.ep, position: 0, duration: 0,
+        ...state.continueWatching[key], updatedAt: Date.now() };
+    }
+    if (currentDetails === current.subject && !$('detailsView').classList.contains('hidden')) renderDetails(currentDetails);
     saveStateSoon();
     renderContinueWatching();
   }
@@ -1075,6 +1123,7 @@ video.addEventListener('ended', () => {
 // And if real frames exist, any codec warning was a false alarm.
 video.addEventListener('playing', () => {
   clearTamashaWatchdog();
+  hideLiveRecovery();
   syncPlayerControls();
   hlsRetries = 0;
   if (video.videoWidth > 0) {
@@ -1098,7 +1147,10 @@ video.addEventListener('error', () => {
     toast('Could not play saved video');
   }
   if (!video.error) return;
-  if (current?.kind === 'tv' && video.currentSrc === currentStreamUrl && fallbackTamashaChannel(current.channel, 'Tamasha stream ruk gaya; backup source try ho raha hai…')) return;
+  if (current?.kind === 'tv' && video.currentSrc === currentStreamUrl) {
+    if (!fallbackTamashaChannel(current.channel, 'Trying backup source…')) showLiveRecovery(current.channel, 'Channel unavailable');
+    return;
+  }
   if (video.error.code !== 4) return;
   if (!current || current.kind !== 'movie') return;
   if (!currentStreamUrl || !/\.(mp4|webm|mov|mkv)(\?|$)/i.test(currentStreamUrl)) return;
@@ -1109,7 +1161,7 @@ video.addEventListener('error', () => {
   handleMp4NoFrames(currentStreamUrl);
 });
 video.addEventListener('play', syncPlayerControls);
-video.addEventListener('pause', syncPlayerControls);
+video.addEventListener('pause', () => { saveMovieProgress(true); syncPlayerControls(); });
 video.addEventListener('loadeddata', updatePiPButton);
 video.addEventListener('emptied', updatePiPButton);
 video.addEventListener('enterpictureinpicture', updatePiPButton);
@@ -1128,13 +1180,13 @@ $('btnPlay').onclick = playPause;
 // player / YouTube error on the user's PC, one tap opens the channel in
 // the system browser instead — never a dead click.
 $('ytOpenBrowser').onclick = () => {
-  if (current && current.channel && current.channel.url) window.api.openExternal(current.channel.url);
+  if (current && current.channel && current.channel.url) window.api.openExternal(current.channel.primaryUrl || current.channel.url);
 };
 $('btnBack10').onclick = () => seekBy(-10);
 $('btnFwd10').onclick = () => seekBy(10);
 $('seek').addEventListener('input', (e) => {
   const range = seekWindow();
-  if (range) video.currentTime = Math.min(range[1] - 0.05, range[0] + (e.target.value / 1000) * (range[1] - range[0]));
+  if (range) seekBy(range[0] + (e.target.value / 1000) * (range[1] - range[0]) - video.currentTime);
 });
 let hideBarTimer;
 function showPlayerBar() {
@@ -1159,7 +1211,23 @@ function syncPlayerControls() {
   updateRecordButton();
   showPlayerBar();
 }
-document.addEventListener('fullscreenchange', showPlayerBar);
+function focusPlayingChannel() {
+  if (state.lastTab !== 'tv' || state.listHidden || !current?.channel) return;
+  const ch = current.channel;
+  if (!filtered.includes(ch)) {
+    $('tvSearch').value = '';
+    activeCategory = ch.cricketEvent ? 'Cricket Events' : 'All';
+    buildCategoryChips();
+  }
+  applyChannelFilter(ch.url);
+  const row = $('channelList').children[focusIndex];
+  row?.focus({ preventScroll: true });
+  row?.scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('fullscreenchange', () => {
+  showPlayerBar();
+  if (!document.fullscreenElement) focusPlayingChannel();
+});
 $('playerWrap').addEventListener('pointermove', showPlayerBar);
 $('playerWrap').addEventListener('pointerup', showPlayerBar);
 $('playerWrap').addEventListener('focusin', showPlayerBar);
@@ -1229,7 +1297,7 @@ function setListHidden(hidden, save) {
   if (hidden === false && typeof state.splitWidth === 'number') {
     applySplitWidth(state.splitWidth, false);
   }
-  if (save) saveStateSoon();
+  if (save) { saveStateSoon(); if (!hidden) focusPlayingChannel(); }
 }
 $('toggleList').onclick = () => setListHidden(!state.listHidden, true);
 $('showListBtn').onclick = () => setListHidden(false, true);
@@ -1254,13 +1322,30 @@ $('topbar').addEventListener('dblclick', (e) => {
 });
 
 // ---------- popups ----------
-function closePopup() { $('popupMenu').classList.add('hidden'); showPlayerBar(); }
+let popupOwner = null;
+function closePopup(restore = true) {
+  $('popupMenu').classList.add('hidden');
+  if (popupOwner && restore) $(popupOwner).focus();
+  popupOwner = null;
+  showPlayerBar();
+}
+function togglePopup(owner) {
+  const same = owner === popupOwner && !$('popupMenu').classList.contains('hidden');
+  closePopup(same);
+  if (!same) popupOwner = owner;
+  return same;
+}
+function showPopup(menu) {
+  menu.classList.remove('hidden');
+  menu.querySelector('.p-item')?.focus();
+}
 function updateAudioControl() {
   const hasTracks = (hls?.audioTracks?.length || 0) > 1;
   const hasDubs = current?.kind === 'movie' && current.subject?.dubs?.length;
   $('btnAudio').classList.toggle('hidden', !hasTracks && !hasDubs);
 }
 function showAudioMenu() {
+  if (togglePopup('btnAudio')) return;
   const trackPlayer = hls;
   const playback = current;
   const tracks = trackPlayer?.audioTracks || [];
@@ -1286,7 +1371,7 @@ function showAudioMenu() {
       playEpisode(details, playback.se, playback.ep, { position: video.currentTime });
     } catch { toast('Could not load audio version'); }
   });
-  if (menu.children.length > 1) menu.classList.remove('hidden');
+  if (menu.children.length > 1) showPopup(menu);
 }
 function closeArrangeMenu() { $('arrangeMenu').classList.add('hidden'); }
 function showArrangeMenu() {
@@ -1354,6 +1439,7 @@ function setTvLevel(index) {
   }
 }
 function showQualityMenu() {
+  if (togglePopup('btnQuality')) return;
   if (current?.kind === 'download') return;
   const menu = $('popupMenu');
   // A YouTube embed has its own quality control (the ⚙ icon in the
@@ -1365,7 +1451,7 @@ function showQualityMenu() {
     const items = tvQualityItems();
     menu.innerHTML = '<div class="p-title">Quality</div>' + items.map((it) =>
       `<button class="p-item" data-key="${esc(it.key)}">${esc(it.label)}<span class="tick">${it.tick ? '✓' : ''}</span></button>`).join('');
-    menu.classList.remove('hidden');
+    showPopup(menu);
     menu.querySelectorAll('.p-item').forEach((b) => {
       b.onclick = () => {
         const key = b.dataset.key;
@@ -1379,70 +1465,125 @@ function showQualityMenu() {
   if (!currentSources.length) { toast('No quality options'); return; }
   menu.innerHTML = '<div class="p-title">Quality</div>' + currentSources.map((s) =>
     `<button class="p-item" data-label="${esc(s.label)}">${esc(s.label)}<span class="tick">${video.currentSrc === s.url ? '✓' : ''}</span></button>`).join('');
-  menu.classList.remove('hidden');
+  showPopup(menu);
   menu.querySelectorAll('.p-item').forEach((b) => {
     b.onclick = () => { setQuality(b.dataset.label); closePopup(); };
   });
 }
-function toggleCC() {
-  if (ytActive) { toast('Subtitles YouTube player mein (CC button)'); return; }
-  if (!ccTrackUrl) { toast('No English subtitles for this title'); return; }
-  ccOn = !ccOn;
-  const track = video.querySelector('track');
-  if (track) track.mode = ccOn ? 'showing' : 'hidden';
+function englishTracks() {
+  return Array.from(video.textTracks || []).filter(track =>
+    ['captions', 'subtitles'].includes(track.kind) && (/^(?:en(?:[-_].+)?|eng)$/i.test(track.language) || /^english\b/i.test(track.label)));
+}
+function applyEnglishTracks() {
+  if (current?.kind !== 'movie') return;
+  const selected = state.englishCaptions !== false && englishTracks()[0];
+  for (const track of Array.from(video.textTracks || [])) {
+    if (['subtitles', 'captions'].includes(track.kind)) track.mode = track === selected ? 'showing' : 'disabled';
+  }
+  ccOn = Boolean(selected);
   $('btnCC').classList.toggle('on', ccOn);
-  toast(ccOn ? 'Subtitles: English ON' : 'Subtitles: OFF');
+}
+video.textTracks.addEventListener('addtrack', applyEnglishTracks);
+function toggleCC() {
+  if (togglePopup('btnCC')) return;
+  if (ytActive) { toast('Use CC in the YouTube player'); return; }
+  const menu = $('popupMenu');
+  const options = englishTracks().length ? ['English', 'Off'] :
+    current?.captionLoading ? ['Loading English subtitles…'] :
+    current?.kind === 'movie' ? ['Retry English subtitles'] : ['No English subtitles'];
+  menu.innerHTML = '<div class="p-title">Subtitles</div>';
+  for (const label of options) {
+    const button = document.createElement('button');
+    button.className = 'p-item';
+    button.textContent = label;
+    button.onclick = () => {
+      closePopup();
+      if (label.startsWith('Retry')) { loadCaptionsFor(current); return; }
+      if (label !== 'English' && label !== 'Off') return;
+      ccOn = label === 'English';
+      if (current?.kind === 'movie') { state.englishCaptions = ccOn; saveStateSoon(); }
+      const tracks = englishTracks();
+      tracks.forEach((track, i) => { track.mode = ccOn && i === 0 ? 'showing' : 'disabled'; });
+      $('btnCC').classList.toggle('on', ccOn);
+    };
+    menu.append(button);
+  }
+  showPopup(menu);
 }
 function clearMovieCaptions() {
   ccOn = false;
   $('btnCC').classList.remove('on');
-  const old = video.querySelector('track');
-  if (old) old.remove();
+  video.querySelector('track[data-external]')?.remove();
   if (ccTrackUrl) { URL.revokeObjectURL(ccTrackUrl); ccTrackUrl = null; }
 }
-async function loadCaptionsFor(args) {
-  clearMovieCaptions();
+async function loadCaptionsFor(playback) {
+  if (!playback || playback.captionLoading) return;
+  playback.captionLoading = true;
   try {
-    const r = await window.api.mbCaptions(args);
-    if (r && r.vtt) {
-      ccTrackUrl = URL.createObjectURL(new Blob([r.vtt], { type: 'text/vtt' }));
-      const track = document.createElement('track');
-      track.kind = 'subtitles';
-      track.label = 'English';
-      track.srclang = 'en';
-      track.src = ccTrackUrl;
-      track.mode = 'hidden';
-      video.appendChild(track);
-      return true;
+    const r = await window.api.mbCaptions({ subjectId: playback.subject.subjectId, streamId: playback.streamId,
+      detailPath: playback.detailPath, se: playback.se, ep: playback.ep });
+    if (current !== playback || !r?.vtt) return;
+    ccTrackUrl = URL.createObjectURL(new Blob([r.vtt], { type: 'text/vtt' }));
+    const track = document.createElement('track');
+    Object.assign(track, { kind: 'subtitles', label: 'English', srclang: 'en', src: ccTrackUrl });
+    track.dataset.external = 'true';
+    video.appendChild(track);
+    applyEnglishTracks();
+  } catch (error) { console.warn('English subtitles:', error.message); }
+  finally {
+    playback.captionLoading = false;
+    if (current === playback && popupOwner === 'btnCC' && !$('popupMenu').classList.contains('hidden')) {
+      closePopup(false);
+      toggleCC();
     }
-  } catch (e) { console.warn('captions failed', e); }
-  return false;
+  }
 }
 
 // ---------- movies / series ----------
 let currentDetails = null; // details object for open title
 let selectedSeason = 1;
 
+function posterFor(title, url) {
+  const fallback = document.createElement('span');
+  fallback.className = 'poster-fallback';
+  fallback.textContent = Array.from(title || '?')[0];
+  fallback.setAttribute('aria-hidden', 'true');
+  if (!url) return fallback;
+  const image = document.createElement('img');
+  image.alt = '';
+  image.loading = 'lazy';
+  image.onerror = () => image.replaceWith(fallback);
+  image.src = url;
+  return image;
+}
 function movieCard(item) {
   const title = item.title || item.name || item.originalTitle || `Movie ${item.subjectId || item.id || ''}`;
   const poster = item.poster || item.image || '';
   const meta = [item.year, item.type === 'series' ? 'TV show' : 'Movie', item.isHindi ? 'Hindi audio' : ''].filter(Boolean).join(' · ');
   const card = document.createElement('button');
   card.className = 'card';
-  card.innerHTML = (poster ? `<img src="${esc(poster)}" alt="" loading="lazy">` : '<div style="height:170px;background:#000"></div>') +
-    `<div class="ctitle">${esc(title)}</div><div class="cmeta">${esc(meta)}</div>`;
+  card.dataset.subject = item.subjectId || item.id;
+  card.title = title;
+  card.innerHTML = `<div class="ctitle">${esc(title)}</div><div class="cmeta">${esc(meta)}</div>`;
+  card.prepend(posterFor(title, poster));
   card.onclick = () => openDetails(item.subjectId || item.id);
   return card;
 }
 let knownMovies = [];
-const MOVIE_FEED_CACHE_KEY = 'iptv.movieFeed.v1';
+const MOVIE_FEED_CACHE_KEY = 'iptv.movieFeed.providers.v2';
 let activeMovieSection = 'Home';
-let selectedMovieGenre = '';
+let browseOrigin = null;
 let movieFeedLoaded = false;
 let movieFeedLoading = false;
 function setMovieSection(section) {
   activeMovieSection = section;
-  selectedMovieGenre = '';
+  clearTimeout(searchTimer);
+  searchRequest++;
+  detailsRequest++;
+  $('movieSearch').value = '';
+  $('detailsView').classList.add('hidden');
+  $('movieResults').classList.add('hidden');
+  toggleDownloads(false);
   document.querySelectorAll('[data-movie-tab]').forEach((button) => {
     const active = button.dataset.movieTab === section;
     button.classList.toggle('active', active);
@@ -1455,54 +1596,14 @@ function setMovieSection(section) {
 }
 function renderMovieSection() {
   const grid = $('movieGrid');
+  const focused = grid.contains(document.activeElement) ? document.activeElement.dataset.subject : null;
   grid.innerHTML = '';
-  if (activeMovieSection === 'Genres' && !selectedMovieGenre) {
-    grid.className = 'genre-list';
-    const genres = ['Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller'];
-    if (!genres.length) {
-      grid.innerHTML = '<div style="color:var(--muted);padding:8px">Genre list will appear after the catalog loads. Use Retry if it stays empty.</div>';
-      return;
-    }
-    genres.forEach(genre => {
-      const button = document.createElement('button');
-      button.className = 'chip'; button.textContent = genre;
-      button.onclick = async () => {
-        selectedMovieGenre = genre;
-        const genreGrid = $('movieGrid');
-        genreGrid.className = 'movie-grid';
-        genreGrid.innerHTML = '<div class="catalog-empty">Loading Hindi titles…</div>';
-        try {
-          const results = await window.api.mbGenre(genre);
-          if (activeMovieSection !== 'Genres' || selectedMovieGenre !== genre) return;
-          const grid = $('movieGrid');
-          grid.innerHTML = '';
-          const back = document.createElement('button');
-          back.className = 'chip'; back.textContent = '← Genres';
-          back.onclick = () => { selectedMovieGenre = ''; renderMovieSection(); };
-          grid.appendChild(back);
-          results.forEach(item => grid.appendChild(movieCard(item)));
-          if (!results.length) grid.insertAdjacentHTML('beforeend', '<div class="catalog-empty">Hindi titles in this genre are not available right now.</div>');
-        } catch (_) {
-          $('movieGrid').insertAdjacentHTML('beforeend', '<div class="catalog-empty">Could not load this genre. Please try again.</div>');
-        }
-      };
-      grid.appendChild(button);
-    });
-    return;
-  }
-  grid.className = 'movie-grid';
   const type = activeMovieSection === 'TV Shows' ? 'series' : 'movie';
-  const list = knownMovies.filter(item => item.type === type &&
-    (item.isHindi || /[\[(]\s*(hindi|हिंदी|हिन्दी)/i.test(item.title || '')) &&
-    (!selectedMovieGenre || (item.genres || []).some(g => g.toLowerCase() === selectedMovieGenre.toLowerCase())))
-    .sort((a, b) => String(b.releaseDate || '').localeCompare(String(a.releaseDate || '')) || (Number(b.year) || 0) - (Number(a.year) || 0));
-  if (selectedMovieGenre) {
-    const back = document.createElement('button');
-    back.className = 'chip'; back.textContent = '← Genres';
-    back.onclick = () => { selectedMovieGenre = ''; renderMovieSection(); };
-    grid.appendChild(back);
-  }
+  const release = item => String(item.releaseDate || item.year || '');
+  const list = knownMovies.filter(item => item.type === type && item.isHindi)
+    .sort((a, b) => release(b).localeCompare(release(a)));
   list.forEach(item => grid.appendChild(movieCard(item)));
+  if (focused) (Array.from(grid.children).find(card => card.dataset.subject === focused) || grid.firstElementChild)?.focus();
   if (!list.length) {
     const retry = document.createElement('button');
     retry.className = 'chip';
@@ -1522,7 +1623,8 @@ async function loadMovieHome() {
   const box = $('movieRails');
   renderContinueWatching();
   const renderFeed = (feed) => {
-    knownMovies = [...new Map((feed.rails || []).flatMap(rail => rail.items || []).map(item => [item.subjectId || item.id, item])).values()];
+    knownMovies = feed.catalog || [...new Map((feed.rails || []).flatMap(rail => rail.items || []).map(item => [item.subjectId || item.id, item])).values()];
+    const focused = box.contains(document.activeElement) ? document.activeElement.dataset.subject : null;
     box.innerHTML = '';
     (feed.rails || []).forEach((rail) => {
       const div = document.createElement('div');
@@ -1534,11 +1636,15 @@ async function loadMovieHome() {
       div.appendChild(items);
       box.appendChild(div);
     });
+    if (focused) Array.from(box.querySelectorAll('.card')).find(card => card.dataset.subject === focused)?.focus();
     if (!box.children.length) box.innerHTML = '<div style="color:var(--muted);padding:8px">No titles arrived. Check your connection and retry.</div>';
     if (activeMovieSection !== 'Home') renderMovieSection();
   };
   let cachedFeed = null;
   try { cachedFeed = JSON.parse(localStorage.getItem(MOVIE_FEED_CACHE_KEY) || 'null'); } catch (_) {}
+  if (!cachedFeed?.rails?.length) {
+    try { cachedFeed = await window.api.mbFeed({ cachedOnly: true }); } catch { /* Fetch below. */ }
+  }
   if (cachedFeed && Array.isArray(cachedFeed.rails) && cachedFeed.rails.length) {
     renderFeed(cachedFeed);
     box.insertAdjacentHTML('afterbegin', '<div class="catalog-refresh">Refreshing catalog…</div>');
@@ -1561,6 +1667,7 @@ async function loadMovieHome() {
     status.className = 'catalog-refresh';
     status.innerHTML = `${esc(e.message)} <button class="chip" id="retryMovieFeed">Retry</button>`;
     if (cachedFeed && box.children.length) {
+      box.querySelector('.catalog-refresh')?.remove();
       box.prepend(status);
     } else {
       box.innerHTML = '';
@@ -1581,12 +1688,17 @@ function renderContinueWatching() {
   if (!entries.length) { row.classList.add('hidden'); return; }
   row.classList.remove('hidden');
   list.innerHTML = '';
+  const shown = new Set();
   entries.forEach(([key, cw]) => {
+    if (shown.has(cw.subjectId)) return;
+    shown.add(cw.subjectId);
     const card = document.createElement('button');
     card.className = 'card';
     const pct = cw.duration ? Math.round((cw.position / cw.duration) * 100) : 0;
-    card.innerHTML = (cw.poster ? `<img src="${esc(cw.poster)}" alt="" loading="lazy">` : '<div style="height:170px;background:#000"></div>') +
-      `<div class="ctitle">${esc(cw.title)}</div><div class="cmeta">${fmt(cw.position)} / ${fmt(cw.duration)} · ${pct}%</div>`;
+    card.dataset.subject = cw.subjectId;
+    card.title = cw.title;
+    card.innerHTML = `<div class="ctitle">${esc(cw.title)}</div><div class="cmeta">${fmt(cw.position)} / ${fmt(cw.duration)} · ${pct}%</div>`;
+    card.prepend(posterFor(cw.title, cw.poster));
     card.onclick = () => openDetails(cw.subjectId, { resume: cw });
     const entry = document.createElement('div');
     entry.className = 'continue-entry';
@@ -1600,8 +1712,12 @@ function renderContinueWatching() {
       dialog.returnValue = 'cancel';
       dialog.onclose = () => {
         if (dialog.returnValue !== 'remove') return;
-        if (current?.cwKey === key) suppressedProgress = key;
-        delete state.continueWatching[key];
+        for (const [episodeKey, progress] of entries) {
+          if (progress.subjectId !== cw.subjectId) continue;
+          if (current?.cwKey === episodeKey) suppressedProgress = episodeKey;
+          if (progress.duration && !state.episodePercent?.[episodeKey]) (state.episodePercent ||= {})[episodeKey] = Math.floor(100 * progress.position / progress.duration);
+          delete state.continueWatching[episodeKey];
+        }
         saveStateSoon();
         renderContinueWatching();
       };
@@ -1617,48 +1733,55 @@ let searchTimer = 0;
 let searchRequest = 0;
 $('movieSearch').addEventListener('input', () => {
   toggleDownloads(false);
-  searchRequest++;
-  $('detailsView').classList.add('hidden');
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(runMovieSearch, 400);
+  runMovieSearch();
 });
 async function runMovieSearch() {
   const request = ++searchRequest;
+  detailsRequest++;
+  clearTimeout(searchTimer);
   const q = $('movieSearch').value.trim();
-  const home = $('moviesHome'), res = $('movieResults');
-  if (!q) { home.classList.remove('hidden'); res.classList.add('hidden'); res.innerHTML = ''; return; }
-  home.classList.add('hidden');
-  res.classList.remove('hidden');
-  res.innerHTML = '<div style="padding:16px;color:var(--muted)">Searching…</div>';
+  const res = $('movieResults');
+  $('detailsView').classList.add('hidden');
+  $('moviesHome').classList.toggle('hidden', Boolean(q) || activeMovieSection !== 'Home');
+  $('movieGrid').classList.toggle('hidden', Boolean(q) || activeMovieSection === 'Home');
+  res.classList.toggle('hidden', !q);
+  res.replaceChildren();
+  if (!q) return;
+  const recent = Object.values(state.continueWatching || {}).map(item => ({
+    ...item, title: item.title.replace(/\s+S\d+\s+E\d+$/i, ''),
+    isHindi: /[[(]hindi(?: dubbed)?[\])]/i.test(item.title),
+    type: /\sS\d+\s+E\d+$/i.test(item.title) ? 'series' : 'movie',
+  }));
+  const catalog = [...knownMovies, ...recent];
+  const display = items => {
+    const selected = res.contains(document.activeElement) && document.activeElement.dataset.subject;
+    res.replaceChildren(...items.map(movieCard));
+    if (selected) Array.from(res.children).find(card => card.dataset.subject === selected)?.focus({ preventScroll: true });
+  };
+  res.textContent = 'Searching…';
   try {
-    const recent = Object.values(state.continueWatching || {}).map(item => ({
-      subjectId: item.subjectId,
-      title: item.title.replace(/\s+S\d+\s+E\d+$/i, ''),
-      poster: item.poster,
-      isHindi: /[[(]hindi(?: dubbed)?[\])]/i.test(item.title),
-      type: /\sS\d+\s+E\d+$/i.test(item.title) ? 'series' : 'movie',
-    }));
-    const r = await window.api.mbSearch(q, [...knownMovies, ...recent]);
+    const local = await window.api.mbSearch(q, catalog, true);
     if (request !== searchRequest) return;
-    if (r && r.error) { res.innerHTML = '<div style="padding:16px;color:var(--muted)">' + esc(r.error) + '</div>'; return; }
-    res.innerHTML = '';
-    (r.results || []).forEach((it) => {
-      const row = document.createElement('button');
-      row.className = 'row';
-      const poster = it.poster || it.image || '';
-      row.innerHTML = (poster ? `<img class="poster" src="${esc(poster)}" alt="" loading="lazy">` : '<span class="logo-fallback">▣</span>') +
-        `<span class="name">${esc(it.title || it.name || '')}</span>${it.isHindi ? '<span class="badge">Hindi</span>' : ''}<span class="meta">${esc([it.year, it.type].filter(Boolean).join(' · '))}</span>`;
-      row.onclick = () => openDetails(it.subjectId || it.id);
-      res.appendChild(row);
-    });
-    if (!res.children.length) res.innerHTML = '<div style="padding:16px;color:var(--muted)">No results.</div>';
-  } catch (e) {
-    if (request !== searchRequest) return;
-    res.innerHTML = '<div style="padding:16px;color:var(--muted)">Search failed: ' + esc(e.message) + '</div>';
-  }
+    if (local.results?.length) display(local.results);
+  } catch { /* Remote search can still complete. */ }
+  if (request !== searchRequest) return;
+  searchTimer = setTimeout(async () => {
+    try {
+      const result = await window.api.mbSearch(q, catalog);
+      if (request !== searchRequest) return;
+      if (result.error) throw Error(result.error);
+      if (result.results.length) display(result.results);
+      else if (!res.children.length) res.textContent = 'No results.';
+    } catch {
+      if (request === searchRequest && !res.children.length) res.textContent = 'Search unavailable. Try again.';
+    }
+  }, 180);
 }
 async function openDetails(subjectId, opts) {
   searchRequest++;
+  clearTimeout(searchTimer);
+  if (document.activeElement?.closest('.card')) browseOrigin = document.activeElement;
+  $('movieGrid').classList.add('hidden');
   const request = ++detailsRequest;
   currentDetails = null;
   opts = opts || {};
@@ -1668,13 +1791,17 @@ async function openDetails(subjectId, opts) {
   dv.classList.remove('hidden');
   dv.innerHTML = '<div style="padding:16px;color:var(--muted)">Loading details…</div>';
   try {
-    const d = await window.api.mbDetails(subjectId);
+    const d = await window.api.mbDetails(subjectId, knownMovies.find(item => item.subjectId === subjectId));
     if (request !== detailsRequest) return;
     if (d && d.error) { showDetailsError(d.error, subjectId, opts); return; }
     currentDetails = d;
     d.isFav = state.favorites.includes('mb:' + d.subjectId);
-    selectedSeason = (d.seasons && d.seasons.length) ? d.seasons[0].number : 1;
-    renderDetails(d, opts.resume);
+    const resume = opts.resume || Object.values(state.continueWatching || {}).filter(row => row.subjectId === d.subjectId)
+      .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    const savedSeason = resume?.season || Number(resume?.title?.match(/ S(\d+) E\d+$/)?.[1]);
+    selectedSeason = d.seasons?.some(s => s.number === savedSeason) ? savedSeason : d.seasons?.[0]?.number || 1;
+    renderDetails(d, resume);
+    if (document.activeElement === document.body || document.activeElement === browseOrigin) $('dPlay').focus();
   } catch (e) {
     if (request === detailsRequest) showDetailsError(e.message, subjectId, opts);
   }
@@ -1703,7 +1830,7 @@ function renderDetails(d, resume) {
       </div>
     </div>
     <div class="actions">
-      <button class="btn primary" id="dPlay">${resume ? 'Resume' : 'Play'}${isSeries && !resume ? ' S' + selectedSeason + ' E' + (eps[0]?.number || 1) : ''}</button>
+      <button class="btn primary" id="dPlay">${resume ? (isSeries ? 'Resume ' + (resume.title.match(/S\d+ E\d+$/)?.[0] || '') : 'Resume') : 'Play'}${isSeries && !resume ? ' S' + selectedSeason + ' E' + (eps[0]?.number || 1) : ''}</button>
       ${isSeries ? '' : '<button class="btn" id="dDownload">Download</button>'}
       <button class="btn" id="dFav">${d.isFav ? '★ Favorited' : '☆ Favorite'}</button>
       <button class="btn" id="dBack">← Back</button>
@@ -1711,7 +1838,13 @@ function renderDetails(d, resume) {
     ${d.overview ? `<details class="d-summary"><summary>Synopsis</summary><div class="d-desc">${esc(d.overview)}</div></details>` : ''}
     ${isSeries ? `
       <div class="season-row">${seasons.map((s) => `<button class="chip ${s.number === selectedSeason ? 'active' : ''}" data-season="${s.number}">Season ${s.number}</button>`).join('')}</div>
-      <div class="ep-grid">${eps.map((ep) => `<button class="ep-btn ${ep.watched ? 'watched' : ''}" data-ep="${ep.number}">${ep.number}</button>`).join('')}</div>
+      <div class="ep-grid">${eps.map(ep => {
+        const key = `mb:${d.subjectId}:${selectedSeason}:${ep.number}`;
+        const saved = state.continueWatching[key];
+        const percent = state.episodePercent?.[key] || (saved?.duration ? Math.min(99, Math.floor(100 * saved.position / saved.duration)) : 0);
+        const watched = ep.watched || state.watchedEpisodes?.[key];
+        return `<button class="ep-btn${watched ? ' watched' : ''}" data-ep="${ep.number}">E${ep.number}${watched ? ' ✓' : percent ? '<small>' + percent + '%</small>' : ''}</button>`;
+      }).join('')}</div>
     ` : ''}`;
   dv.querySelector('#dBack').onclick = () => backToMoviesHome();
   if (!isSeries) dv.querySelector('#dDownload').onclick = () => openMovieDownload(d);
@@ -1733,7 +1866,7 @@ function renderDetails(d, resume) {
     else playEpisode(d, 0, 0, resume);
   };
   dv.querySelectorAll('[data-season]').forEach((b) => {
-    b.onclick = () => { selectedSeason = Number(b.dataset.season); renderDetails(d); };
+    b.onclick = () => { selectedSeason = Number(b.dataset.season); renderDetails(d, resume); dv.querySelector('[data-season="' + selectedSeason + '"]').focus(); };
   });
   dv.querySelectorAll('[data-ep]').forEach((b) => {
     b.onclick = () => playEpisode(d, selectedSeason, Number(b.dataset.ep));
@@ -1894,7 +2027,11 @@ function backToMoviesHome() {
   $('detailsView').classList.add('hidden');
   const showResults = $('movieSearch').value.trim() && $('movieResults').children.length;
   $('movieResults').classList.toggle('hidden', !showResults);
-  $('moviesHome').classList.toggle('hidden', Boolean(showResults));
+  $('moviesHome').classList.toggle('hidden', Boolean(showResults) || activeMovieSection !== 'Home');
+  $('movieGrid').classList.toggle('hidden', Boolean(showResults) || activeMovieSection === 'Home');
+  const target = browseOrigin?.isConnected ? browseOrigin : [...document.querySelectorAll('.card')]
+    .find(card => card.dataset.subject === browseOrigin?.dataset.subject && card.offsetWidth);
+  target?.focus();
   currentDetails = null;
 }
 async function playEpisode(d, season, episode, resume) {
@@ -1902,7 +2039,7 @@ async function playEpisode(d, season, episode, resume) {
   const label = isSeries ? `${d.title} S${season} E${episode}` : d.title;
   const request = ++moviePlayRequest;
   const action = $('dPlay');
-  if (action) { action.disabled = true; action.textContent = 'Loading…'; }
+  if (action) { action.dataset.playRequest = String(request); action.disabled = true; action.textContent = 'Loading…'; }
   let failed = true;
   $('statusBar').textContent = 'Loading: ' + label + '…';
   try {
@@ -1917,8 +2054,8 @@ async function playEpisode(d, season, episode, resume) {
     suppressedProgress = '';
     const resumeAt = resume ? resume.position : (state.continueWatching[cwKey] ? state.continueWatching[cwKey].position : 0);
     state.continueWatching[cwKey] = {
-      subjectId: d.subjectId, title: label, poster: d.poster || '',
-      position: resumeAt || 0, duration: 0, updatedAt: Date.now(),
+      subjectId: d.subjectId, season, episode, title: label, poster: d.poster || '',
+      position: resumeAt || 0, duration: state.continueWatching[cwKey]?.duration || 0, updatedAt: Date.now(),
     };
     saveStateSoon();
     renderContinueWatching();
@@ -1932,7 +2069,6 @@ async function playEpisode(d, season, episode, resume) {
         cookie: r.cookie || '',
       });
     } catch (_) {}
-    await loadCaptionsFor({ streamId: r.streamId, subjectId: d.subjectId, detailPath: d.detailPath });
     if (request !== moviePlayRequest) return;
     playSource(best.url, {
       title: label,
@@ -1943,6 +2079,7 @@ async function playEpisode(d, season, episode, resume) {
         cwKey, detailPath: d.detailPath, streamId: r.streamId,
       },
     });
+    loadCaptionsFor(current);
     $('statusBar').textContent = 'Playing: ' + label;
     failed = false;
   } catch (e) {
@@ -1950,7 +2087,7 @@ async function playEpisode(d, season, episode, resume) {
     toast('Playback failed: ' + e.message);
     $('statusBar').textContent = 'Playback failed';
   } finally {
-    if (action?.isConnected && request === moviePlayRequest) {
+    if (action?.isConnected && action.dataset.playRequest === String(request)) {
       action.disabled = false;
       action.textContent = failed ? 'Retry' : 'Playing';
       if (failed) action.onclick = () => playEpisode(d, season, episode, resume);
@@ -1968,33 +2105,26 @@ function stepPlayback(delta) {
   playChannel(next);
   renderChannelList();
 }
-async function stepEpisode(delta) {
-  if (!current || current.kind !== 'movie' || !current.subject) return;
-  const d = current.subject;
-  const isSeries = d.type === 'series' || (d.seasons && d.seasons.length > 0);
-  if (!isSeries) { toast('No previous/next for movies'); return; }
-  const season = current.se;
-  const eps = ((d.seasons || []).find((s) => s.number === season) || {}).episodes || [];
-  const nums = eps.map((e) => e.number).sort((a, b) => a - b);
-  const i = nums.indexOf(current.ep);
-  const next = nums[i + delta];
-  if (next == null) { toast(delta > 0 ? 'Last episode' : 'First episode'); return; }
-  playEpisode(d, season, next);
+function adjacentEpisode(playback, delta) {
+  if (!playback?.ep || !playback.subject?.seasons) return null;
+  const episodes = playback.subject.seasons.flatMap(s => s.episodes.map(e => ({ se: s.number, ep: e.number })))
+    .sort((a, b) => a.se - b.se || a.ep - b.ep);
+  const index = episodes.findIndex(item => item.se === playback.se && item.ep === playback.ep);
+  return index >= 0 ? episodes[index + delta] : null;
+}
+function stepEpisode(delta) {
+  if (current?.kind !== 'movie') return;
+  const next = adjacentEpisode(current, delta);
+  if (next) playEpisode(current.subject, next.se, next.ep);
+  else toast(current.ep ? (delta > 0 ? 'Last episode' : 'First episode') : 'No episodes for this movie');
 }
 function updateUpNext() {
   const box = $('upNext');
-  if (!current || current.kind !== 'movie' || !current.subject) { box.classList.add('hidden'); return; }
-  const d = current.subject;
-  const isSeries = d.type === 'series' || (d.seasons && d.seasons.length > 0);
-  if (!isSeries) { box.classList.add('hidden'); return; }
-  const season = current.se;
-  const eps = ((d.seasons || []).find((s) => s.number === season) || {}).episodes || [];
-  const nums = eps.map((e) => e.number).sort((a, b) => a - b);
-  const next = nums[nums.indexOf(current.ep) + 1];
-  if (next == null) { box.classList.add('hidden'); return; }
-  box.classList.remove('hidden');
-  box.innerHTML = `<span>Up next: S${season} E${next}</span><button class="btn primary" id="upNextBtn">Play next</button>`;
-  $('upNextBtn').onclick = () => playEpisode(d, season, next);
+  const next = adjacentEpisode(current, 1);
+  box.classList.toggle('hidden', !next || !video.ended);
+  if (!next || !video.ended) return;
+  box.innerHTML = `<span>Up next: S${next.se} E${next.ep}</span><button class="btn primary" id="upNextBtn">Play next</button>`;
+  $('upNextBtn').onclick = () => stepEpisode(1);
 }
 
 // ---------- tabs ----------
@@ -2005,6 +2135,7 @@ function switchTab(tab) {
   $('moviesView').classList.toggle('hidden', tab !== 'movies');
   state.lastTab = tab;
   saveStateSoon();
+  if (tab === 'tv' && current?.channel) focusPlayingChannel();
   if (tab === 'movies' && !$('movieRails').children.length) loadMovieHome();
 }
 document.querySelectorAll('.tab').forEach((t) => { t.onclick = () => switchTab(t.dataset.tab); });
@@ -2065,24 +2196,49 @@ setInterval(async () => {
 }, 1000);
 
 // ---------- keyboard navigation ----------
-function visibleRows() {
-  const active = document.querySelector('.tab.active').dataset.tab;
-  if (active === 'tv') return [...$('channelList').querySelectorAll('.row')];
-  if (!$('downloadsView').classList.contains('hidden')) return [...$('downloadsList').querySelectorAll('.download-play')];
-  if (!$('detailsView').classList.contains('hidden')) return [...$('detailsView').querySelectorAll('.ep-btn, #dPlay')];
-  if (!$('movieResults').classList.contains('hidden')) return [...$('movieResults').querySelectorAll('.row')];
-  return [...document.querySelectorAll('.card')];
+function focusTargets(root) {
+  return [...root.querySelectorAll('button:not(:disabled), input:not(:disabled), summary')].filter(el =>
+    el.getClientRects().length && !el.closest('#winSizer') && getComputedStyle(el).visibility !== 'hidden');
 }
-function moveFocus(delta) {
-  const rows = visibleRows();
-  if (!rows.length) return;
-  focusIndex = Math.max(0, Math.min(rows.length - 1, (focusIndex < 0 ? 0 : focusIndex + delta)));
-  rows.forEach((r, i) => r.classList.toggle('focused', i === focusIndex));
-  rows[focusIndex].focus({ preventScroll: true });
-  rows[focusIndex].scrollIntoView({ block: 'nearest' });
+function moveInView(scope, key) {
+  const items = focusTargets(scope);
+  if (!items.length) return;
+  const active = document.activeElement;
+  const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+  const sign = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1;
+  const bounds = active.getBoundingClientRect();
+  const candidates = [];
+  for (const item of items) {
+    if (item === active) continue;
+    const rect = item.getBoundingClientRect();
+    const dx = (rect.left + rect.right - bounds.left - bounds.right) / 2;
+    const dy = (rect.top + rect.bottom - bounds.top - bounds.bottom) / 2;
+    const forward = (horizontal ? dx : dy) * sign;
+    if (forward < 2) continue;
+    const overlap = horizontal ? Math.min(rect.bottom, bounds.bottom) - Math.max(rect.top, bounds.top)
+      : Math.min(rect.right, bounds.right) - Math.max(rect.left, bounds.left);
+    const side = Math.abs(horizontal ? dy : dx);
+    candidates.push({ item, aligned: overlap > 1, score: forward + side * 2 });
+  }
+  candidates.sort((a, b) => Number(b.aligned) - Number(a.aligned) || a.score - b.score);
+  const target = scope.contains(active) && active !== document.body ? candidates[0]?.item : items[0];
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 document.addEventListener('keydown', (e) => {
-  if (movieDialog.open || $('removeContinue').open) return;
+  const arrow = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key);
+  const modal = document.querySelector('dialog[open]') || (!$('updateDialog').classList.contains('hidden') && $('updateDialog'));
+  if (modal) {
+    if (arrow) { e.preventDefault(); moveInView(modal, e.key); }
+    if (modal.id === 'updateDialog' && e.key === 'Escape') hideUpdateDialog();
+    if (modal.id === 'updateDialog' && e.key === 'Tab') {
+      const items = focusTargets(modal);
+      const index = items.indexOf(document.activeElement);
+      e.preventDefault();
+      items[(index + items.length + (e.shiftKey ? -1 : 1)) % items.length]?.focus();
+    }
+    return;
+  }
   if (document.fullscreenElement) showPlayerBar();
   const inInput = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
   if (e.key === 'Escape') {
@@ -2094,21 +2250,30 @@ document.addEventListener('keydown', (e) => {
     if (state.lastTab === 'movies' && !$('detailsView').classList.contains('hidden')) { backToMoviesHome(); return; }
     return;
   }
-  if (inInput) {
-    if (e.key === 'ArrowDown') { e.preventDefault(); document.activeElement.blur(); focusIndex = 0; moveFocus(0); }
-    if (e.key === 'Enter') { document.activeElement.blur(); }
+  const active = document.activeElement;
+  const isText = inInput && active.type !== 'range';
+  if (isText && !(arrow && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) return;
+  if (arrow) {
+    if (active.type === 'range' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
+    e.preventDefault();
+    const menu = ['popupMenu', 'headerMenu', 'arrangeMenu', 'liveRecovery', 'codecMsg']
+      .map($).find(el => el.getClientRects().length && !el.classList.contains('hidden'));
+    if (menu && (menu.id !== 'liveRecovery' && menu.id !== 'codecMsg' || document.fullscreenElement || active.closest('#playerWrap'))) { moveInView(menu, e.key); return; }
+    const vertical = e.key === 'ArrowDown' || e.key === 'ArrowUp';
+    const delta = e.key === 'ArrowDown' ? 1 : -1;
+    if (document.fullscreenElement && current?.kind === 'tv' && vertical) { stepPlayback(delta); return; }
+    if (e.shiftKey && vertical && active.closest('#channelList')) { moveFocusedChannel(delta); return; }
+    if (!vertical && (active === video || active === document.body) && current) {
+      seekBy(e.key === 'ArrowRight' ? 10 : -10); return;
+    }
+    moveInView(document.fullscreenElement || document.body, e.key);
     return;
   }
   switch (e.key) {
-    case 'ArrowDown': e.preventDefault(); if (!document.fullscreenElement) { if (e.shiftKey) moveFocusedChannel(1); else moveFocus(1); } break;
-    case 'ArrowUp': e.preventDefault(); if (!document.fullscreenElement) { if (e.shiftKey) moveFocusedChannel(-1); else moveFocus(-1); } break;
-    case 'ArrowRight': if (document.activeElement === video || document.activeElement === document.body) { seekBy(10); } break;
-    case 'ArrowLeft': if (document.activeElement === video || document.activeElement === document.body) { seekBy(-10); } break;
     case 'Enter': {
       if (document.activeElement.closest('button')) break;
       if (document.fullscreenElement) { e.preventDefault(); playPause(); break; }
-      const rows = visibleRows();
-      if (rows[focusIndex]) { e.preventDefault(); rows[focusIndex].click(); }
+      if (active === $('channelList') && filtered[focusIndex]) { e.preventDefault(); playChannel(filtered[focusIndex]); }
       break;
     }
     case ' ': e.preventDefault(); playPause(); break;
@@ -2124,7 +2289,7 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('click', (e) => {
   if (!e.target.closest('#headerMenu, #headerMore')) closeHeaderMenu();
-  if (!$('popupMenu').classList.contains('hidden') && !$('popupMenu').contains(e.target) && !e.target.closest('#btnQuality, #btnAudio')) closePopup();
+  if (!$('popupMenu').classList.contains('hidden') && !$('popupMenu').contains(e.target) && !e.target.closest('#btnQuality, #btnAudio, #btnCC')) closePopup(false);
   if (!$('arrangeMenu').classList.contains('hidden') && !$('arrangeMenu').contains(e.target) && e.target.id !== 'arrangeBtn') closeArrangeMenu();
 });
 
