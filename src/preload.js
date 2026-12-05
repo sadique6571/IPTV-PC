@@ -33,8 +33,8 @@ contextBridge.exposeInMainWorld('api', {
   tamashaChannels: () => ipcRenderer.invoke('tamasha:channels'),
   tamashaFallbacks: () => ipcRenderer.invoke('tamasha:fallbacks'),
   // MPEG-2 live transcode (Geo Super): ffmpeg in the main process.
-  startTranscode: (url) => ipcRenderer.invoke('transcode:start', url),
-  stopTranscode: () => ipcRenderer.invoke('transcode:stop'),
+  startTranscode: (url, movie, position) => ipcRenderer.invoke('transcode:start', url, movie, position),
+  stopTranscode: playlistUrl => ipcRenderer.invoke('transcode:stop', playlistUrl),
   transcodeStatus: () => ipcRenderer.invoke('transcode:status'),
   startLiveBuffer: options => ipcRenderer.invoke('live-buffer:start', options),
   stopLiveBuffer: () => ipcRenderer.invoke('live-buffer:stop'),

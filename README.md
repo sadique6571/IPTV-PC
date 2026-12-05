@@ -1,4 +1,4 @@
-# IPTV Desktop 1.1.10
+# IPTV Desktop 1.1.11
 
 Live TV, movies and series on the computer — the same TV style as the
 Android IPTV app, for **Windows first** (Linux later from the same code).
@@ -22,7 +22,9 @@ Source and Windows releases are hosted on GitHub.
   filled in as the MP4 filename. You can change the name or folder.
   The download box shows progress and lets you cancel the transfer.
 - **Player** — one player for TV and movies: play/pause, −10s/+10s, seek
-  bar, quality menu, CC toggle, Prev/Next episode, fullscreen.
+  bar, quality menu, CC toggle, Prev/Next episode, fullscreen. The movie card
+  shows the current playback resolution. Movies also support seeking during
+  compatibility conversion.
 - **In-app updater** — installed Windows builds check GitHub on startup
   at most once a day and from **Check for updates**. Choose **Download**
   to fetch and verify the Windows update, then **Install & Restart** to

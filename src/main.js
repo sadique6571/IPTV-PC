@@ -256,8 +256,12 @@ ipcMain.handle('dialog:openM3U', async () => {
 // The renderer detects an undecodable codec and hands the stream URL
 // here; ffmpeg re-encodes to H.264/AAC HLS on localhost (see
 // transcode.js). Only ever one transcode at a time.
-ipcMain.handle('transcode:start', (_e, url) => transcode.startTranscode(url));
-ipcMain.handle('transcode:stop', () => { transcode.stopTranscode(); return true; });
+ipcMain.handle('transcode:start', (event, url, movie, position) => {
+  if (!isAppFrame(event) || typeof url !== 'string' || !/^https?:\/\//i.test(url)) return { ok: false, error: 'Invalid stream URL' };
+  const startAt = Number.isFinite(position) && position > 0 ? position : 0;
+  return transcode.startTranscode(url, { movie: movie === true, startAt });
+});
+ipcMain.handle('transcode:stop', (_e, playlistUrl) => { transcode.stopTranscode(playlistUrl); return true; });
 ipcMain.handle('transcode:status', () => transcode.status());
 ipcMain.handle('live-buffer:start', (event, options) => isAppFrame(event) && options
   ? liveBuffer.start(options) : { error: 'Invalid live buffer request' });
