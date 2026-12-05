@@ -1,0 +1,3 @@
+Live TV playback quality
+• See the actual stream resolution beside the playing channel, in the player title, and in the Quality menu.
+• The resolution updates when playback quality changes or you switch channels.

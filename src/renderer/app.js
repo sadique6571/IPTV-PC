@@ -261,8 +261,10 @@ function renderChannelList() {
     const row = document.createElement('button');
     row.className = 'row' + (i === focusIndex ? ' focused' : '');
     row.dataset.idx = i;
+    const quality = liveQualityFor(ch);
     row.onfocus = () => { focusIndex = i; };
     row.innerHTML = `${logoHtml(ch)}<span class="name">${esc(ch.name)}</span>` +
+      `<span class="badge live-quality${quality ? '' : ' hidden'}">${esc(quality)}</span>` +
       `<span class="meta">${esc(ch.group || '')}</span>` +
       `<span class="fav" title="Favorite">${isFav(ch) ? '★' : '☆'}</span>`;
     row.onclick = (e) => {
@@ -402,7 +404,7 @@ function openInExternalPlayer() {
 
 function attachSource(url, options = {}) {
   seekPreview = false;
-  setMovieQuality('');
+  setPlaybackQuality('');
   hideYouTubeEmbed();
   if (hls) { hls.destroy(); hls = null; }
   liveFragment = null;
@@ -924,7 +926,7 @@ async function playWebChannel(ch, source) {
   previousSeekWasPlaying = false;
   convertedMovieOffset = 0;
   convertedMovieDuration = null;
-  setMovieQuality('');
+  setPlaybackQuality('');
   currentSources = [];
   $('nowPlaying').classList.add('hidden');
   hideCodecMsg();
@@ -1171,8 +1173,8 @@ video.addEventListener('ended', () => {
 });
 // Playback actually running = healthy again: fresh HLS retry budget.
 // And if real frames exist, any codec warning was a false alarm.
-video.addEventListener('resize', syncMovieQuality);
-video.addEventListener('playing', syncMovieQuality);
+video.addEventListener('resize', syncPlaybackQuality);
+video.addEventListener('playing', syncPlaybackQuality);
 video.addEventListener('playing', () => {
   clearTamashaWatchdog();
   hideLiveRecovery();
@@ -1514,7 +1516,7 @@ function showQualityMenu() {
   // path below (currentSources switching) is unchanged.
   if (current && current.kind === 'tv') {
     const items = tvQualityItems();
-    menu.innerHTML = '<div class="p-title">Quality</div>' + items.map((it) =>
+    menu.innerHTML = '<div class="p-title" data-live-quality>' + esc(liveQualityTitle()) + '</div>' + items.map((it) =>
       `<button class="p-item" data-key="${esc(it.key)}">${esc(it.label)}<span class="tick">${it.tick ? '✓' : ''}</span></button>`).join('');
     showPopup(menu);
     menu.querySelectorAll('.p-item').forEach((b) => {
@@ -1623,21 +1625,36 @@ function posterFor(title, url) {
 }
 function movieQualityFor(subjectId) {
   return current?.kind === 'movie' && subjectId && String(current.subject?.subjectId) === String(subjectId)
-    ? current.movieQuality || '' : '';
+    ? current.playbackQuality || '' : '';
 }
-function setMovieQuality(quality) {
-  if (current?.kind === 'movie') {
-    current.movieQuality = quality;
+function liveQualityFor(ch) {
+  return ch && current?.kind === 'tv' && current.channel === ch ? current.playbackQuality || '' : '';
+}
+function liveQualityTitle() {
+  const quality = current?.kind === 'tv' && current.playbackQuality;
+  return quality ? 'Quality · Playing at ' + quality : 'Quality';
+}
+function setPlaybackQuality(quality) {
+  if (current && ['tv', 'movie'].includes(current.kind)) {
+    current.playbackQuality = quality;
     if (current.playLabel) $('nowPlaying').textContent = '▶ ' + current.playLabel + (quality ? ' · ' + quality : '');
   }
+  for (const badge of $('channelList').querySelectorAll('.live-quality')) {
+    const channel = filtered[Number(badge.closest('.row').dataset.idx)];
+    const label = liveQualityFor(channel);
+    badge.textContent = label;
+    badge.classList.toggle('hidden', !label);
+  }
+  const menuTitle = $('popupMenu').querySelector('[data-live-quality]');
+  if (menuTitle) menuTitle.textContent = liveQualityTitle();
   for (const badge of document.querySelectorAll('.movie-quality')) {
     badge.textContent = movieQualityFor(badge.dataset.subject);
   }
 }
-function syncMovieQuality() {
-  if (current?.kind !== 'movie' || video.videoHeight < 1) return;
-  const quality = video.videoHeight + 'p';
-  if (quality !== current.movieQuality) setMovieQuality(quality);
+function syncPlaybackQuality() {
+  if (!current || !['tv', 'movie'].includes(current.kind) || ytActive) return;
+  const quality = resolutionLabel(video.videoWidth, video.videoHeight);
+  if (quality !== current.playbackQuality) setPlaybackQuality(quality);
 }
 function movieQualityBadge(subjectId) {
   const badge = document.createElement('span');
