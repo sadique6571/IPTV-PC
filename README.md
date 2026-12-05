@@ -1,4 +1,4 @@
-# IPTV Desktop 1.1.11
+# IPTV Desktop 1.1.12
 
 Live TV, movies and series on the computer — the same TV style as the
 Android IPTV app, for **Windows first** (Linux later from the same code).
@@ -25,6 +25,8 @@ Source and Windows releases are hosted on GitHub.
   bar, quality menu, CC toggle, Prev/Next episode, fullscreen. The movie card
   shows the current playback resolution. Movies also support seeking during
   compatibility conversion.
+  Live TV shows the current resolution beside the channel, in the player title,
+  and in the Quality menu.
 - **In-app updater** — installed Windows builds check GitHub on startup
   at most once a day and from **Check for updates**. Choose **Download**
   to fetch and verify the Windows update, then **Install & Restart** to
