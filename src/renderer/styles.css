@@ -253,6 +253,13 @@ body.split-dragging, body.split-dragging * { cursor: col-resize !important; }
 }
 .card:hover, .card.focused { border-color: var(--focus); }
 .card :is(img,.poster-fallback) { width: 100%; aspect-ratio: 2 / 3; height: auto; flex: none; object-fit: cover; }
+.card:has(> .movie-quality), .d-head:has(> .movie-quality) { position: relative; }
+.movie-quality {
+  position: absolute; top: 7px; left: 7px; padding: 2px 5px;
+  border: 1px solid #559bad; border-radius: 5px;
+  color: #c5f5ff; background: #0b2132; font-size: 11px; font-weight: 700;
+}
+.movie-quality:empty { display: none; }
 .card .ctitle, .card .cmeta { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .ctitle { padding: 5px 6px 2px; font-size: 12px; color: var(--text); font-weight: 600; }
 .card .cmeta { padding: 0 6px 5px; font-size: 11px; color: var(--muted); }

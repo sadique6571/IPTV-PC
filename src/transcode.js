@@ -22,7 +22,8 @@ const os = require('os');
 const path = require('path');
 
 let server = null;
-let serverPort = 0;
+let serverReady;
+let generation = 0;
 let current = null; // { proc, dir, sourceUrl, playlistUrl, startedAt, lastError, exited }
 
 function ffmpegPath() {
@@ -44,16 +45,14 @@ function ffmpegPath() {
 }
 
 function ensureServer() {
-  return new Promise((resolve, reject) => {
-    if (server) return resolve(serverPort);
+  if (serverReady) return serverReady;
+  serverReady = new Promise((resolve, reject) => {
     server = http.createServer((req, res) => {
       try {
-        const name = decodeURIComponent(
-          new URL(req.url, 'http://127.0.0.1').pathname,
-        ).replace(/^\/+/, '');
+        const [, token, name, extra] = new URL(req.url, 'http://127.0.0.1').pathname.split('/');
         // Whitelist: only the playlist and numbered segments of the
         // CURRENT transcode — nothing else on disk is ever served.
-        if (!current || !/^(live\.m3u8|seg\d+\.ts)$/.test(name)) {
+        if (!current || token !== current.token || extra !== undefined || !/^(live\.m3u8|seg\d+\.ts)$/.test(name)) {
           res.writeHead(404);
           res.end();
           return;
@@ -78,19 +77,17 @@ function ensureServer() {
         res.end();
       }
     });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      serverPort = server.address().port;
-      resolve(serverPort);
-    });
-  });
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(server.address().port));
+  }).catch(error => { serverReady = null; throw error; });
+  return serverReady;
 }
 
 function waitForFirstSegment(dir, entry, timeoutMs) {
   return new Promise((resolve) => {
     const deadline = Date.now() + timeoutMs;
     const tick = () => {
-      if (entry.exited) return resolve(false);
+      if (current !== entry) return resolve(false);
       try {
         const files = fs.readdirSync(dir);
         if (
@@ -100,7 +97,7 @@ function waitForFirstSegment(dir, entry, timeoutMs) {
           return resolve(true);
         }
       } catch (_) { /* dir not created yet */ }
-      if (Date.now() >= deadline) return resolve(false);
+      if (entry.exited || Date.now() >= deadline) return resolve(false);
       setTimeout(tick, 400);
     };
     tick();
@@ -111,13 +108,10 @@ function waitForFirstSegment(dir, entry, timeoutMs) {
 // Resolves { ok: true, playlistUrl } once the first segment exists
 // (usually 2-4s on a fast link; a slow/proxied link can take ~15s,
 // so the budget is 30s), or { ok: false, error } if ffmpeg fails to
-// start or produces nothing within that budget. Idempotent for the
-// same URL.
-async function startTranscode(sourceUrl) {
-  if (current && current.sourceUrl === sourceUrl && !current.exited) {
-    return { ok: true, playlistUrl: current.playlistUrl };
-  }
+// start or produces nothing within that budget. Movie conversion retains all segments.
+async function startTranscode(sourceUrl, { movie = false, startAt = 0 } = {}) {
   stopTranscode();
+  const request = generation;
   const bin = ffmpegPath();
   if (!bin || !fs.existsSync(bin)) {
     return { ok: false, error: 'ffmpeg binary not found: ' + bin };
@@ -135,21 +129,27 @@ async function startTranscode(sourceUrl) {
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}
     return { ok: false, error: 'localhost server failed: ' + String(e) };
   }
-  const playlistUrl = `http://127.0.0.1:${port}/live.m3u8`;
+  if (request !== generation) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    return { ok: false, error: "Playback changed" };
+  }
+  const token = path.basename(dir);
+  const playlistUrl = `http://127.0.0.1:${port}/${token}/live.m3u8`;
   // NOTE (v1.0.4): -timeout is an AVOption of the http/tcp protocols
   // only — ffmpeg rejects it ("Option timeout not found") for HTTPS
   // inputs (MP4 movies), which kills the transcode before it starts.
   // Plain-http live inputs (Geo Super) accept it, so keep it there.
   const timeoutArgs = sourceUrl.startsWith('http://') ? ['-timeout', '15000000'] : [];
   const args = [
-    '-v', 'error',
+    '-v', movie ? 'info' : 'error',
+    '-nostats',
     '-nostdin',
     // Live input: reconnect on transient drops instead of dying.
     '-reconnect', '1',
-    '-reconnect_at_eof', '1',
-    '-reconnect_streamed', '1',
+    ...(movie ? [] : ['-reconnect_at_eof', '1', '-reconnect_streamed', '1']),
     '-reconnect_delay_max', '5',
     ...timeoutArgs,
+    ...(movie && startAt > 0 ? ['-ss', String(startAt)] : []),
     '-i', sourceUrl,
     '-map', '0:v:0',
     '-map', '0:a:0?',
@@ -172,8 +172,9 @@ async function startTranscode(sourceUrl) {
     '-b:a', '128k',
     '-f', 'hls',
     '-hls_time', '2',
-    '-hls_list_size', '6',
-    '-hls_flags', 'delete_segments+append_list',
+    ...(movie
+      ? ['-hls_playlist_type', 'event', '-hls_flags', 'temp_file']
+      : ['-hls_list_size', '6', '-hls_flags', 'delete_segments+append_list']),
     '-hls_segment_filename', path.join(dir, 'seg%03d.ts'),
     path.join(dir, 'live.m3u8'),
   ];
@@ -187,18 +188,25 @@ async function startTranscode(sourceUrl) {
   const entry = {
     proc,
     dir,
+    token,
     sourceUrl,
     playlistUrl,
     startedAt: Date.now(),
     lastError: '',
+    duration: null,
     exited: null,
   };
   current = entry;
   proc.stderr.on('data', (d) => {
     entry.lastError = (entry.lastError + d.toString()).slice(-4000);
+    if (movie && !entry.duration) {
+      const match = entry.lastError.match(/Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/);
+      if (match) entry.duration = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+    }
   });
   proc.on('error', (e) => {
     entry.lastError = (entry.lastError + '\n' + String(e)).slice(-4000);
+    entry.exited = { code: null, signal: null };
   });
   proc.on('exit', (code, signal) => {
     if (current === entry) entry.exited = { code, signal };
@@ -213,15 +221,17 @@ async function startTranscode(sourceUrl) {
       err = `ffmpeg exited (${signal ? 'signal ' + signal : 'code ' + code}) with no output`;
     }
     err = err || 'ffmpeg produced no output';
-    stopTranscode();
+    if (current === entry) stopTranscode();
     return { ok: false, error: err };
   }
-  return { ok: true, playlistUrl };
+  return { ok: true, playlistUrl, duration: entry.duration };
 }
 
 // Kill the ffmpeg process (SIGTERM, SIGKILL after 2s if it lingers)
 // and remove the temp segments. Safe to call when nothing runs.
-function stopTranscode() {
+function stopTranscode(playlistUrl) {
+  if (playlistUrl && current?.playlistUrl !== playlistUrl) return;
+  generation += 1;
   const entry = current;
   current = null;
   if (!entry) return;
@@ -241,6 +251,7 @@ function stopTranscode() {
 
 // Hard stop for app quit: kill immediately, no grace period.
 function shutdown() {
+  generation += 1;
   const entry = current;
   current = null;
   if (!entry) return;

@@ -360,6 +360,11 @@ let mpegtsNoFrameTimer = null;
 // failed transcode from retrying in a loop for the same playback.
 let transcodePlaylistUrl = '';
 let transcodeOriginalUrl = '';
+let convertedMovieDuration = null;
+let convertedMovieOffset = 0;
+let transcodeRequest = null;
+let seekPreview = false;
+let previousSeekWasPlaying = false;
 let transcodeAttemptedFor = '';
 let transcodeWatchdog = null;
 
@@ -396,6 +401,8 @@ function openInExternalPlayer() {
 }
 
 function attachSource(url, options = {}) {
+  seekPreview = false;
+  setMovieQuality('');
   hideYouTubeEmbed();
   if (hls) { hls.destroy(); hls = null; }
   liveFragment = null;
@@ -415,6 +422,10 @@ function attachSource(url, options = {}) {
     if (transcodePlaylistUrl) { window.api.stopTranscode().catch(() => {}); }
     transcodePlaylistUrl = '';
     transcodeOriginalUrl = '';
+    convertedMovieDuration = null;
+    convertedMovieOffset = 0;
+    transcodeRequest = null;
+    previousSeekWasPlaying = false;
     window.__transcode = null;
     currentStreamUrl = url;
   }
@@ -433,6 +444,7 @@ function attachSource(url, options = {}) {
     // hit live-edge races that a single failed fragment must not kill.
     hls = new Hls({
       maxBufferLength: 30,
+      ...(isTranscodePlaylist && current?.kind === 'movie' ? { startPosition: 0 } : {}),
       ...(options.buffered ? { startPosition: options.offset, initialLiveManifestSize: 1 } : {}),
       fragLoadingMaxRetry: 6,
       manifestLoadingMaxRetry: 6,
@@ -451,7 +463,7 @@ function attachSource(url, options = {}) {
     hls.on(Hls.Events.FRAG_BUFFERED, () => { hlsRetries = 0; });
     hls.on(Hls.Events.ERROR, (_e, data) => {
       window.__lastHlsError = data;
-      if (!data.fatal) return;
+      if (!data.fatal || (isTranscodePlaylist && transcodeRequest)) return;
       console.error('hls fatal', data);
       if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
         // Corrupt frame / codec glitch — recover in place, no reload.
@@ -540,8 +552,8 @@ function attachSource(url, options = {}) {
 // frames. If the transcode fails — or still shows no frames 10s after
 // attaching — fall back to the honest message + VLC button, never a
 // silent black screen.
-async function handleUnplayableSource(url, kind) {
-  if (transcodeAttemptedFor === url) { showCodecMsg(kind); return; }
+async function handleUnplayableSource(url, kind, seekTarget = null) {
+  if (seekTarget === null && transcodeAttemptedFor === url) { showCodecMsg(kind); return; }
   transcodeAttemptedFor = url;
   if (kind === 'movie') {
     toast('Ye format app mein seedha nahi chalta — convert ho raha hai…');
@@ -550,18 +562,25 @@ async function handleUnplayableSource(url, kind) {
     toast('MPEG-2 hai — app mein chalane ke liye convert ho raha hai…');
     $('statusBar').textContent = 'MPEG-2 convert ho raha hai…';
   }
+  const playback = current;
+  const request = transcodeRequest = {};
+  const startAt = kind === 'movie' ? seekTarget ?? playback?.resumeAt ?? 0 : 0;
+  const playAfter = seekTarget === null || !video.paused || previousSeekWasPlaying;
+  if (seekTarget !== null) { previousSeekWasPlaying = playAfter; video.pause(); }
   let res;
   try {
-    res = await window.api.startTranscode(url);
+    res = await window.api.startTranscode(url, kind === 'movie', startAt);
   } catch (e) {
     res = { ok: false, error: String(e) };
   }
   // The user moved on while ffmpeg was starting — don't hijack the new
   // source; stop the transcode that is no longer needed.
-  if (currentStreamUrl !== url || transcodeAttemptedFor !== url) {
-    if (res && res.ok) window.api.stopTranscode().catch(() => {});
+  if (transcodeRequest !== request || current !== playback || currentStreamUrl !== url || transcodeAttemptedFor !== url) {
+    if (res && res.ok) window.api.stopTranscode(res.playlistUrl).catch(() => {});
     return;
   }
+  transcodeRequest = null;
+  previousSeekWasPlaying = false;
   if (!res || !res.ok) {
     console.warn('transcode failed:', res && res.error);
     showCodecMsg(kind);
@@ -571,11 +590,13 @@ async function handleUnplayableSource(url, kind) {
   }
   transcodePlaylistUrl = res.playlistUrl;
   transcodeOriginalUrl = url;
+  convertedMovieDuration = kind === 'movie' ? res.duration || convertedMovieDuration : null;
+  convertedMovieOffset = startAt;
   attachSource(res.playlistUrl);
   // Play unconditionally: the pause state here was caused by the
   // failed source (an HEVC load errors with the element paused), not
   // by the user — the fixed stream must start, as the TS path always did.
-  video.play().catch(() => {});
+  if (playAfter) video.play().catch(() => {});
   if (kind === 'movie' && current && current.playLabel) {
     $('statusBar').textContent = 'Playing: ' + current.playLabel + ' (convert karke)';
   }
@@ -585,6 +606,8 @@ async function handleUnplayableSource(url, kind) {
       window.api.stopTranscode().catch(() => {});
       transcodePlaylistUrl = '';
       transcodeOriginalUrl = '';
+      convertedMovieDuration = null;
+      convertedMovieOffset = 0;
       window.__transcode = null;
       showCodecMsg(kind);
       toast('Convert nahi ho saka — VLC mein kholein');
@@ -673,6 +696,7 @@ function playSource(url, opts) {
   currentSources = opts.sources || [{ label: 'Auto', url }];
   current = Object.assign({ kind: 'tv' }, opts.meta || {});
   if (opts.title) current.playLabel = opts.title;
+  if (opts.resumeAt) current.resumeAt = opts.resumeAt;
   attachSource(url, { local: current.kind === 'download' });
   video.muted = false;
   const p = video.play();
@@ -687,7 +711,7 @@ function playSource(url, opts) {
     const playback = current;
     video.addEventListener('loadedmetadata', function once() {
       video.removeEventListener('loadedmetadata', once);
-      if (current !== playback) return;
+      if (current !== playback || isConvertedMovie()) return;
       try { video.currentTime = Math.min(opts.resumeAt, Math.max(0, video.duration - 5)); } catch (_) {}
     });
   }
@@ -896,6 +920,11 @@ async function playWebChannel(ch, source) {
   video.removeAttribute('src');
   video.load();
   current = null;
+  transcodeRequest = null;
+  previousSeekWasPlaying = false;
+  convertedMovieOffset = 0;
+  convertedMovieDuration = null;
+  setMovieQuality('');
   currentSources = [];
   $('nowPlaying').classList.add('hidden');
   hideCodecMsg();
@@ -1038,10 +1067,13 @@ function playPause() {
     if (current?.kind === 'tv' && !liveBuffer) startLiveBuffer();
   }
 }
+function isConvertedMovie() { return Boolean(transcodePlaylistUrl && current?.kind === 'movie'); }
+function moviePosition() { return video.currentTime + (isConvertedMovie() ? convertedMovieOffset : 0); }
 function seekWindow() {
-  if (Number.isFinite(video.duration) && video.duration > 0) return [0, video.duration];
+  if (!isConvertedMovie() && Number.isFinite(video.duration) && video.duration > 0) return [0, video.duration];
   const ranges = video.seekable;
-  return ranges.length ? [ranges.start(0), ranges.end(ranges.length - 1)] : null;
+  const offset = isConvertedMovie() ? convertedMovieOffset : 0;
+  return ranges.length ? [offset + ranges.start(0), offset + ranges.end(ranges.length - 1)] : null;
 }
 function seekBy(sec) {
   if (liveBuffer && !liveBuffer.active && video.paused) {
@@ -1051,12 +1083,23 @@ function seekBy(sec) {
   }
   const range = seekWindow();
   if (!range) { toast('This stream is not seekable yet'); return; }
-  video.currentTime = Math.max(range[0], Math.min(range[1] - 0.05, video.currentTime + sec));
+  seekTo(moviePosition() + sec, range);
+}
+function seekTo(position, range) {
+  if (isConvertedMovie() && convertedMovieDuration && (transcodeRequest || position < range[0] - 0.1 ||
+      (position > range[1] + 0.1 && hls?.latestLevelDetails?.live))) {
+    const target = Math.max(0, Math.min(convertedMovieDuration - 1, position));
+    handleUnplayableSource(transcodeOriginalUrl, 'movie', target);
+    return;
+  }
+  const offset = isConvertedMovie() ? convertedMovieOffset : 0;
+  video.currentTime = Math.max(range[0], Math.min(range[1] - 0.05, position)) - offset;
 }
 function setQuality(label) {
   const src = currentSources.find((s) => s.label === label);
   if (!src) return;
-  const pos = video.currentTime;
+  const pos = moviePosition();
+  if (current?.kind === 'movie') current.resumeAt = pos;
   const wasPaused = video.paused;
   // A manual quality switch gets a fresh unplayable attempt: the new
   // URL may be HEVC even if the old one played (or vice versa).
@@ -1072,32 +1115,39 @@ function setQuality(label) {
 }
 
 // ---------- player bar wiring ----------
-video.addEventListener('timeupdate', () => {
-  const range = seekWindow();
+function seekTimeline(range) {
+  return isConvertedMovie() && convertedMovieDuration > 0 ? [0, convertedMovieDuration] : range;
+}
+function updateSeekBar(position = moviePosition()) {
+  const range = seekTimeline(seekWindow());
   if (range && range[1] > range[0]) {
-    const percent = Math.max(0, Math.min(1, (video.currentTime - range[0]) / (range[1] - range[0])));
+    const percent = Math.max(0, Math.min(1, (position - range[0]) / (range[1] - range[0])));
     $('seek').value = Math.round(percent * 1000);
     $('seek').style.setProperty('--progress', (percent * 100) + '%');
-    $('timeRead').textContent = fmt(Math.max(0, video.currentTime - range[0])) + ' / ' + fmt(range[1] - range[0]);
+    $('timeRead').textContent = fmt(Math.max(0, position - range[0])) + ' / ' + fmt(range[1] - range[0]);
   } else {
     $('timeRead').textContent = fmt(video.currentTime) + ' / LIVE';
   }
+}
+video.addEventListener('timeupdate', () => {
+  if (!seekPreview && !transcodeRequest) updateSeekBar();
   saveMovieProgress(false);
 });
+video.addEventListener('durationchange', () => { if (!seekPreview) updateSeekBar(); });
 function saveMovieProgress(force) {
+  const duration = isConvertedMovie() ? convertedMovieDuration : video.duration;
   if (current?.kind !== 'movie' || !current.cwKey || current.cwKey === suppressedProgress || video.ended ||
-      video.readyState < 1 || video.currentTime < 1 || !Number.isFinite(video.duration)) return;
+      video.readyState < 1 || moviePosition() < 1 || transcodeRequest || !Number.isFinite(duration) || duration < 1) return;
   const saved = state.continueWatching[current.cwKey];
   if (!saved || (!force && Date.now() - (current.lastSave || 0) < 5000)) return;
   current.lastSave = Date.now();
-  Object.assign(saved, { position: Math.floor(video.currentTime), duration: Math.floor(video.duration), updatedAt: current.lastSave });
+  Object.assign(saved, { position: Math.floor(moviePosition()), duration: Math.floor(duration), updatedAt: current.lastSave });
   if (current.ep) (state.episodePercent ||= {})[current.cwKey] = Math.min(99, Math.max(1, Math.floor(100 * saved.position / saved.duration)));
   if (force) { clearTimeout(saveTimer); window.api.saveState(state); }
   else saveStateSoon();
 }
 video.addEventListener('loadedmetadata', () => {
-  const dur = video.duration;
-  $('timeRead').textContent = isFinite(dur) ? '0:00 / ' + fmt(dur) : '0:00 / LIVE';
+  if (!seekPreview) updateSeekBar();
 });
 video.addEventListener('ended', () => {
   $('btnPlay').textContent = '▶';
@@ -1121,6 +1171,8 @@ video.addEventListener('ended', () => {
 });
 // Playback actually running = healthy again: fresh HLS retry budget.
 // And if real frames exist, any codec warning was a false alarm.
+video.addEventListener('resize', syncMovieQuality);
+video.addEventListener('playing', syncMovieQuality);
 video.addEventListener('playing', () => {
   clearTamashaWatchdog();
   hideLiveRecovery();
@@ -1184,10 +1236,23 @@ $('ytOpenBrowser').onclick = () => {
 };
 $('btnBack10').onclick = () => seekBy(-10);
 $('btnFwd10').onclick = () => seekBy(10);
+function sliderPosition(range, slider) {
+  return range[0] + (Number(slider.value) / 1000) * (range[1] - range[0]);
+}
 $('seek').addEventListener('input', (e) => {
-  const range = seekWindow();
-  if (range) seekBy(range[0] + (e.target.value / 1000) * (range[1] - range[0]) - video.currentTime);
+  const timeline = seekTimeline(seekWindow());
+  if (!timeline) return;
+  seekPreview = true;
+  updateSeekBar(sliderPosition(timeline, e.target));
 });
+$('seek').addEventListener('change', (e) => {
+  seekPreview = false;
+  const range = seekWindow();
+  const timeline = seekTimeline(range);
+  if (range && timeline) seekBy(sliderPosition(timeline, e.target) - moviePosition());
+  else updateSeekBar();
+});
+$('seek').addEventListener('pointercancel', () => { seekPreview = false; updateSeekBar(); });
 let hideBarTimer;
 function showPlayerBar() {
   clearTimeout(hideBarTimer);
@@ -1556,6 +1621,31 @@ function posterFor(title, url) {
   image.src = url;
   return image;
 }
+function movieQualityFor(subjectId) {
+  return current?.kind === 'movie' && subjectId && String(current.subject?.subjectId) === String(subjectId)
+    ? current.movieQuality || '' : '';
+}
+function setMovieQuality(quality) {
+  if (current?.kind === 'movie') {
+    current.movieQuality = quality;
+    if (current.playLabel) $('nowPlaying').textContent = '▶ ' + current.playLabel + (quality ? ' · ' + quality : '');
+  }
+  for (const badge of document.querySelectorAll('.movie-quality')) {
+    badge.textContent = movieQualityFor(badge.dataset.subject);
+  }
+}
+function syncMovieQuality() {
+  if (current?.kind !== 'movie' || video.videoHeight < 1) return;
+  const quality = video.videoHeight + 'p';
+  if (quality !== current.movieQuality) setMovieQuality(quality);
+}
+function movieQualityBadge(subjectId) {
+  const badge = document.createElement('span');
+  badge.className = 'movie-quality';
+  badge.dataset.subject = subjectId || '';
+  badge.textContent = movieQualityFor(subjectId);
+  return badge;
+}
 function movieCard(item) {
   const title = item.title || item.name || item.originalTitle || `Movie ${item.subjectId || item.id || ''}`;
   const poster = item.poster || item.image || '';
@@ -1566,6 +1656,7 @@ function movieCard(item) {
   card.title = title;
   card.innerHTML = `<div class="ctitle">${esc(title)}</div><div class="cmeta">${esc(meta)}</div>`;
   card.prepend(posterFor(title, poster));
+  card.append(movieQualityBadge(item.subjectId || item.id));
   card.onclick = () => openDetails(item.subjectId || item.id);
   return card;
 }
@@ -1699,6 +1790,7 @@ function renderContinueWatching() {
     card.title = cw.title;
     card.innerHTML = `<div class="ctitle">${esc(cw.title)}</div><div class="cmeta">${fmt(cw.position)} / ${fmt(cw.duration)} · ${pct}%</div>`;
     card.prepend(posterFor(cw.title, cw.poster));
+    card.append(movieQualityBadge(cw.subjectId));
     card.onclick = () => openDetails(cw.subjectId, { resume: cw });
     const entry = document.createElement('div');
     entry.className = 'continue-entry';
@@ -1846,6 +1938,7 @@ function renderDetails(d, resume) {
         return `<button class="ep-btn${watched ? ' watched' : ''}" data-ep="${ep.number}">E${ep.number}${watched ? ' ✓' : percent ? '<small>' + percent + '%</small>' : ''}</button>`;
       }).join('')}</div>
     ` : ''}`;
+  dv.querySelector('.d-head').append(movieQualityBadge(d.subjectId));
   dv.querySelector('#dBack').onclick = () => backToMoviesHome();
   if (!isSeries) dv.querySelector('#dDownload').onclick = () => openMovieDownload(d);
   dv.querySelector('#dFav').onclick = (e) => {
