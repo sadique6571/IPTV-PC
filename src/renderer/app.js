@@ -2111,13 +2111,20 @@ async function renderDownloads() {
       size.textContent = (entry.bytes / 1048576).toFixed(1) + ' MB';
       const remove = document.createElement('button');
       remove.className = 'btn';
-      remove.textContent = 'Remove';
+      const reveal = document.createElement('button');
+      reveal.className = 'btn';
+      reveal.textContent = 'Open folder';
+      reveal.onclick = async () => {
+        try { status.textContent = (await window.api.revealDownload(entry.id))?.error || ''; }
+        catch { status.textContent = 'Could not open the folder.'; }
+      };
+      remove.textContent = 'Remove from list';
       remove.title = 'Remove from Downloads list';
       remove.onclick = async () => {
         try { await window.api.removeDownload(entry.id); renderDownloads(); }
         catch { status.textContent = 'Could not remove the video from the list.'; }
       };
-      row.append(play, size, remove);
+      row.append(play, size, reveal, remove);
       list.append(row);
     }
   } catch {

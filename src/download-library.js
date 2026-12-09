@@ -49,12 +49,17 @@ function createDownloadLibrary(indexPath) {
     return read().map(({ id, title, bytes, savedAt }) => ({ id, title, bytes, savedAt }));
   }
 
-  function open(id) {
+  function existingEntry(id) {
     const entry = read().find(item => item.id === id);
     if (!entry) throw new Error('Video is not in Downloads');
     if (!fs.statSync(entry.filePath, { throwIfNoEntry: false })?.isFile()) {
       throw new Error('Video file moved or deleted. Use Add video to choose its new location.');
     }
+    return entry;
+  }
+
+  function open(id) {
+    const entry = existingEntry(id);
     return { title: entry.title, url: pathToFileURL(entry.filePath).href };
   }
 
@@ -64,7 +69,7 @@ function createDownloadLibrary(indexPath) {
     if (remaining.length !== entries.length) write(remaining);
   }
 
-  return { add, list, open, remove };
+  return { add, list, open, remove, existingEntry };
 }
 
 module.exports = { createDownloadLibrary };

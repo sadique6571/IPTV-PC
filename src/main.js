@@ -430,6 +430,11 @@ ipcMain.handle('downloads:play', (event, id) => {
   try { return movieLibrary().open(id); }
   catch (error) { return { error: error.message }; }
 });
+ipcMain.handle('downloads:reveal', (event, id) => {
+  if (!isAppFrame(event)) throw new Error('Invalid window');
+  try { shell.showItemInFolder(movieLibrary().existingEntry(id).filePath); }
+  catch (error) { return { error: error.message }; }
+});
 ipcMain.handle('downloads:remove', (event, id) => {
   if (!isAppFrame(event)) throw new Error('Invalid window');
   movieLibrary().remove(id);

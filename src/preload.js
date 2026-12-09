@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('api', {
   listDownloads: () => ipcRenderer.invoke('downloads:list'),
   addDownloadedVideo: () => ipcRenderer.invoke('downloads:add'),
   playDownload: id => ipcRenderer.invoke('downloads:play', id),
+  revealDownload: id => ipcRenderer.invoke('downloads:reveal', id),
   removeDownload: id => ipcRenderer.invoke('downloads:remove', id),
   mbCaptions: (args) => ipcRenderer.invoke('mb:captions', args),
   mbFeed: (args) => ipcRenderer.invoke('mb:feed', args),
