@@ -117,6 +117,10 @@ https://d25tgymtnqzu8s.cloudfront.net/smil:okey/playlist.m3u8?id=3
 https://livingindiaottlive.akamaized.net/tabbarhits/index.m3u8
 #EXTINF:-1 group-title="General" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/KHuKQQL.png",JooMusic
 https://livecdn.live247stream.com/joomusic/tv/playlist.m3u8
+#EXTINF:-1 group-title="Islamic" tvg-country="PK" tvg-language="ara" tvg-logo="assets/logos/paigham-tv-quran.png" tvg-id="PaighamTVQuran.pk",Paigham TV Quran (Video)
+https://livetranscode.com/Qurantv/index.m3u8
+#EXTINF:-1 group-title="Islamic" tvg-country="PK" tvg-language="ara" tvg-logo="assets/logos/paigham-tv-quran.png" tvg-id="PaighamTVQuranAudio.pk",Paigham TV Quran (Audio)
+https://livetranscode.com/Qurantv/tracks-a1/mono.m3u8
 #EXTINF:-1 group-title="Islamic" tvg-country="PK" tvg-language="urd" tvg-logo="https://raw.githubusercontent.com/fawazahmed0/tiger/master/peace/urdu.jpg",Peace TV Urdu
 https://dzkyvlfyge.erbvr.com/PeaceTvUrdu/index.m3u8
 #EXTINF:-1 group-title="News" tvg-country="PK" tvg-language="urd" tvg-logo="https://i.imgur.com/eqKrL9S.png",92 News
