@@ -1,4 +1,4 @@
-# IPTV Desktop 1.1.13
+# IPTV Desktop 1.1.14
 
 Live TV, movies and series on the computer — the same TV style as the
 Android IPTV app, for **Windows first** (Linux later from the same code).

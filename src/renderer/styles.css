@@ -442,8 +442,9 @@ dialog.dialog::backdrop { background: rgba(6,11,24,.62); backdrop-filter: blur(4
 .downloads-heading h2 { font-size: 16px; margin-right: auto; }
 .downloads-status { color: var(--muted2); font-size: 13px; margin-bottom: 8px; }
 .downloads-status:empty { display: none; }
+.download-row { flex-wrap: wrap; }
 .download-row .download-play {
-  flex: 1; min-width: 0; border: 0; background: none; text-align: left; font-weight: 600;
+  flex: 1 1 9em; min-width: 0; border: 0; background: none; text-align: left; font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px;
 }
 .download-row .btn { padding: 4px 7px; }

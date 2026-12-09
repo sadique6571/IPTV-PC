@@ -1,0 +1,3 @@
+Downloads
+• Open folder selects the saved movie in Explorer.
+• Remove from list keeps the saved file on disk.
