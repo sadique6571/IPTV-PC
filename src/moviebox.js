@@ -3,9 +3,13 @@
 // MovieBoxFeeds.kt client, per docs/moviebox-api.md (verbatim spec).
 // Flow: visitor login (JWT, 7 days) -> signed mobile API (HMAC-MD5) for
 // search/details/feeds; playable MP4s from resourceDetectors and
-// play-info/v2 (movies) and the unsigned H5 endpoint (series, and the
-// proven path for titles like The Body [Hindi] whose mobile links are
-// only the notice clip). English captions via the H5 caption endpoint.
+// play-info/v2 (movies) and the unsigned H5 endpoint (series, and
+// movies as a real fallback — v1.1.15: H5 used to run only when the
+// mobile sources returned nothing, but Drishyam's mobile files are
+// listed yet all fail, so H5 never got a chance). All movie file
+// requests carry the detail-page Referer, like series — the file
+// CDN refuses requests without one. English captions via the H5
+// caption endpoint.
 // Resolved URLs are signed and expire within hours — resolve at play time.
 'use strict';
 
@@ -354,6 +358,19 @@ function parseSearchMovie(s) {
 function detailPageUrl(subjectId, detailPath) {
   return `https://themoviebox.xyz/movies/${detailPath}?id=${subjectId}&type=/movie/detail&detailSe=&detailEp=&lang=en`;
 }
+// Referer for movie file requests: the detail page, exactly like
+// series — the file CDN refuses requests without one. Null when the
+// title has no detail slug (headers then stay User-Agent only).
+function movieFileReferer(subjectId, detailPath) {
+  return detailPath ? detailPageUrl(subjectId, detailPath) : null;
+}
+// File-request headers: User-Agent always, plus the detail-page
+// Referer when we have one (the file CDN refuses bare requests).
+function fileHeaders(referer) {
+  return referer
+    ? { 'User-Agent': USER_AGENT, Referer: referer }
+    : { 'User-Agent': USER_AGENT };
+}
 
 // ---------- search / details ----------
 async function searchPage(query, page) {
@@ -515,7 +532,7 @@ function resolutionFromSourceLink(link) {
   }
   return 0;
 }
-function parseDetectorItem(item) {
+function parseDetectorItem(item, referer) {
   if (!item) return null;
   if (longValue(item, 'se') !== 0 || longValue(item, 'ep') !== 0) return null;
   const url = [item.downloadUrl, item.url, item.resourceLink]
@@ -527,26 +544,26 @@ function parseDetectorItem(item) {
     codec: item.codecName || item.codec || '',
     sizeBytes: longKeys(item, 'size', 'firstSize'),
     durationSec: longValue(item, 'duration'),
-    headers: { 'User-Agent': USER_AGENT },
+    headers: fileHeaders(referer),
     id: '',
   };
 }
-function detectorStreams(detectors) {
+function detectorStreams(detectors, referer) {
   const out = [];
   if (!Array.isArray(detectors)) return out;
   for (const det of detectors) {
     if (!det || longValue(det, 'se') || longValue(det, 'ep') ||
         CAM_TITLE_REGEX.test((det.title || '') + ' ' + (det.fileName || ''))) continue;
     for (const row of Array.isArray(det.resolutionList) ? det.resolutionList : []) {
-      const source = parseDetectorItem(row);
+      const source = parseDetectorItem(row, referer);
       if (source) out.push(source);
     }
-    const parent = parseDetectorItem(det);
+    const parent = parseDetectorItem(det, referer);
     if (parent) out.push(parent);
   }
   return out;
 }
-function parsePlayInfoStream(stream, displayResolutions) {
+function parsePlayInfoStream(stream, displayResolutions, referer) {
   if (!stream) return null;
   const signCookie = stream.signCookie || '';
   const streamUrl = stream.url || '';
@@ -556,7 +573,12 @@ function parsePlayInfoStream(stream, displayResolutions) {
   const resolutions = String(stream.resolutions || displayResolutions || '')
     .split(',').map((x) => parseInt(x.trim(), 10)).filter((n) => n > 0);
   const maxRes = resolutions.length ? Math.max(...resolutions) : 1080;
-  const headers = { Referer: STREAM_REFERER, 'User-Agent': USER_AGENT };
+  // The file CDN refuses bare requests: send the detail-page Referer
+  // when the caller has one (movies, v1.1.15 — the hardcoded
+  // STREAM_REFERER was refused for Drishyam and the movie never
+  // played). Series pass nothing and keep the old STREAM_REFERER,
+  // which already works for them.
+  const headers = { Referer: referer || STREAM_REFERER, 'User-Agent': USER_AGENT };
   if (signCookie) {
     headers.Cookie = signCookie.replace(/;+$/, '').split(';').map((x) => x.trim()).filter(Boolean).join('; ');
   }
@@ -570,7 +592,7 @@ function parsePlayInfoStream(stream, displayResolutions) {
     id: stream.id || '',
   };
 }
-async function playInfoStreams(subjectId, season, episode) {
+async function playInfoStreams(subjectId, season, episode, referer) {
   try {
     let pathSuffix = `${BASE}/subject-api/play-info/v2?subjectId=${urlEncode(subjectId)}`;
     if (season != null && episode != null) pathSuffix += `&se=${season}&ep=${episode}`;
@@ -578,7 +600,7 @@ async function playInfoStreams(subjectId, season, episode) {
     const streams = (data && data.streams) || [];
     const displayRes = (data && data.displayResolutions) || '';
     const out = [];
-    for (const s of streams) { const p = parsePlayInfoStream(s, displayRes); if (p) out.push(p); }
+    for (const s of streams) { const p = parsePlayInfoStream(s, displayRes, referer); if (p) out.push(p); }
     return out;
   } catch (_) { return []; }
 }
@@ -689,9 +711,23 @@ async function getPlayStreams({ subjectId, se, ep, detailPath }) {
     } else {
       const details = await getDetails(subjectId);
       if (details.error) return { error: details.error };
-      streams = detectorStreams(details.detectors);
-      if (!streams.length) streams = await playInfoStreams(subjectId);
-      if (!streams.length) streams = await h5PlayStreams(subjectId, 0, 0, details.detailPath);
+      // Detail-page Referer for every movie file request (v1.1.15):
+      // the file CDN refuses requests without one. Drishyam on
+      // Android v2.0.61 still failed because play-info kept the
+      // hardcoded STREAM_REFERER and H5 only ran when the mobile
+      // sources returned nothing — but Drishyam's mobile files are
+      // listed yet all fail, so H5 never got a chance and every
+      // retry was exhausted. Same fix here: all three sources run
+      // in parallel and their files are merged as alternates, so
+      // the player falls through to the H5 files when the mobile
+      // files fail. A failure returns an empty list.
+      const referer = movieFileReferer(details.subjectId, details.detailPath);
+      const [detectorList, playInfoList, h5List] = await Promise.all([
+        Promise.resolve(detectorStreams(details.detectors, referer)),
+        playInfoStreams(details.subjectId, null, null, referer),
+        h5PlayStreams(details.subjectId, 0, 0, details.detailPath),
+      ]);
+      streams = [...detectorList, ...playInfoList, ...h5List];
     }
     const sources = toSources(streams);
     if (!sources.length) {

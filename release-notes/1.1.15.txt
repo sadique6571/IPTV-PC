@@ -1,4 +1,6 @@
 Movies
+• Movies that would not play (for example Drishyam: The Conclusion) now resolve the real file: every movie file request sends the detail-page Referer, and the H5 resolver runs as a real fallback when the mobile files fail.
+• The correct file size is shown (Drishyam now shows about 1.3 GB instead of 409 MB).
 • Fix missing movie qualities when a file is listed under downloadUrl or on the movie itself.
 • Preserve long movie IDs and open the Hindi edition of Drishyam: The Conclusion from its catalogue card.
 • Retry refreshes movie details after an empty stream lookup.
