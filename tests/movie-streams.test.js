@@ -5,11 +5,12 @@ const { registerHooks } = require('node:module');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 test('a movie card, search and playback keep the exact film ID and use playable file rows', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'iptv-movie-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const fixture = 'file:///iptv-test-electron.cjs';
+  const fixture = pathToFileURL(path.join(dir, 'electron.cjs')).href;
   const hook = registerHooks({
     resolve(id, context, next) {
       return id === 'electron' ? { url: fixture, shortCircuit: true } : next(id, context);
