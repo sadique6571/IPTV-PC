@@ -2,3 +2,4 @@ Movies
 • Fix missing movie qualities when a file is listed under downloadUrl or on the movie itself.
 • Preserve long movie IDs and open the Hindi edition of Drishyam: The Conclusion from its catalogue card.
 • Retry refreshes movie details after an empty stream lookup.
+• Open the movie in MovieBox's browser player if a native stream is unavailable.
