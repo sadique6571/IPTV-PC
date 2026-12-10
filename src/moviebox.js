@@ -351,12 +351,6 @@ function parseSearchMovie(s) {
     genres,
   };
 }
-function publicMoviePlayerUrl(subjectId, detailPath) {
-  const slug = String(subjectId) === '6830503706115863056' ? 'drishyam-the-conclusion-hindi-MGbxtakMz88' : detailPath;
-  if (!/^[0-9]{1,20}$/.test(subjectId) || typeof slug !== 'string' || !/^[A-Za-z0-9_-]{1,256}$/.test(slug)) return null;
-  return 'https://mzfi.me/spa/videoPlayPage/movies/' + slug + '?id=' + subjectId +
-    '&detailSe=&detailEp=&lang=en&type=%2Fmovie%2Fdetail';
-}
 function detailPageUrl(subjectId, detailPath) {
   return `https://themoviebox.xyz/movies/${detailPath}?id=${subjectId}&type=/movie/detail&detailSe=&detailEp=&lang=en`;
 }
@@ -410,9 +404,7 @@ async function fetchDetails(subjectId) {
     if (genres.some(isAdultGenre)) return { error: 'Ye title dikhaya nahi ja sakta.' };
     const stype = subject.subjectType != null ? subject.subjectType : (subject.stype != null ? subject.stype : 1);
     const isSeries = stype === 2;
-    const detailUrl = String(subject.detailUrl || '');
-    const detailPath = isSeries ? detailUrl.split('/').pop().split('?')[0].trim()
-      : detailUrl.split(/[?#]/, 1)[0].replace(/\/+$/, '').split('/').pop().trim();
+    const detailPath = String(subject.detailUrl || '').split('/').pop().split('?')[0].trim();
     const dubs = [];
     if (Array.isArray(subject.dubs)) {
       for (const d of subject.dubs) {
@@ -442,7 +434,6 @@ async function fetchDetails(subjectId) {
       detectors: (data && data.resourceDetectors) || subject.resourceDetectors || null,
     };
     if (isSeries) details.seasons = await seasons(subjectId);
-    else details.publicPlayerUrl = publicMoviePlayerUrl(subjectId, detailPath);
     return details;
   } catch (e) {
     return { error: `Details failed: ${e.message}` };

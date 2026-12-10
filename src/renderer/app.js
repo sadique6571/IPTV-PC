@@ -1940,7 +1940,6 @@ function renderDetails(d, resume) {
     </div>
     <div class="actions">
       <button class="btn primary" id="dPlay">${resume ? (isSeries ? 'Resume ' + (resume.title.match(/S\d+ E\d+$/)?.[0] || '') : 'Resume') : 'Play'}${isSeries && !resume ? ' S' + selectedSeason + ' E' + (eps[0]?.number || 1) : ''}</button>
-      ${!isSeries && d.publicPlayerUrl ? '<button class="btn hidden" id="dWebPlayer">Open MovieBox in browser</button>' : ''}
       ${isSeries ? '' : '<button class="btn" id="dDownload">Download</button>'}
       <button class="btn" id="dFav">${d.isFav ? '★ Favorited' : '☆ Favorite'}</button>
       <button class="btn" id="dBack">← Back</button>
@@ -1958,8 +1957,6 @@ function renderDetails(d, resume) {
     ` : ''}`;
   dv.querySelector('.d-head').append(movieQualityBadge(d.subjectId));
   dv.querySelector('#dBack').onclick = () => backToMoviesHome();
-  const webPlayer = dv.querySelector('#dWebPlayer');
-  if (webPlayer) webPlayer.onclick = () => window.api.openExternal(d.publicPlayerUrl);
   if (!isSeries) dv.querySelector('#dDownload').onclick = () => openMovieDownload(d);
   dv.querySelector('#dFav').onclick = (e) => {
     d.isFav = !d.isFav;
@@ -2209,7 +2206,6 @@ async function playEpisode(d, season, episode, resume) {
   } finally {
     if (action?.isConnected && action.dataset.playRequest === String(request)) {
       action.disabled = false;
-      if (!isSeries) $('dWebPlayer')?.classList.toggle('hidden', !failed);
       action.textContent = failed ? 'Retry' : 'Playing';
       if (failed) action.onclick = () => playEpisode(d, season, episode, resume);
     }

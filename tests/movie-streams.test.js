@@ -51,11 +51,6 @@ test('a movie card, search and playback keep the exact film ID and use playable 
   const card = { subjectId: 'jw:/pk/movie/drishyam-the-conclusion', type: 'movie', title, year: '2026' };
   const details = await box.catalogDetails(card.subjectId, card);
   assert.equal(details.subjectId, id);
-  const player = new URL(details.publicPlayerUrl);
-  assert.equal(player.origin, 'https://mzfi.me');
-  assert.equal(player.pathname, '/spa/videoPlayPage/movies/drishyam-the-conclusion-hindi-MGbxtakMz88');
-  assert.equal(player.searchParams.get('id'), id);
-  assert.equal(player.searchParams.get('type'), '/movie/detail');
   const playback = await box.getPlayStreams({ subjectId: details.subjectId, se: 0, ep: 0 });
   assert.deepEqual(playback.sources.map(s => s.url), [
     'https://example.org/movie.mp4', 'https://example.org/720.mp4', 'https://example.org/1080.mp4',
