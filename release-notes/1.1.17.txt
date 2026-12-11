@@ -1,0 +1,3 @@
+Movies & TV Shows
+• Fix overlapping poster cards in Movies, TV Shows and search results.
+• Show full posters and their titles in both expanded catalogue and split player views.
