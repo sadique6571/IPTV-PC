@@ -12,8 +12,8 @@
     <div class="brand"><img class="brand-icon" src="../../assets/icon.png" alt="IPTV"> IPTV <span id="version" class="version"></span></div>
     <span id="clock" class="clock"></span>
     <nav id="tabs" role="tablist">
-      <button class="tab active" data-tab="tv" role="tab">Live TV</button>
-      <button class="tab" data-tab="movies" role="tab">Movies &amp; Series</button>
+      <button class="tab active" data-tab="tv" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Zm4 17h8"/></svg>Live TV</button>
+      <button class="tab" data-tab="movies" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h20v11H2Zm0-1L1 4l19-3 1 4Zm4-5 3 3m3-4 3 3"/></svg>Movies &amp; Series</button>
     </nav>
     <div class="top-right">
       <div id="headerActions">
@@ -26,7 +26,6 @@
       </button>
       </div>
       <span id="network" class="clock" title="Media transfer speed and data used">0.0 Mbps / 0 MB</span>
-      <span id="clock" class="clock"></span>
       <button id="headerMore" class="win-btn" aria-label="More options" aria-expanded="false">⋮</button>
       <div id="headerMenu" class="popup hidden">
         <button class="p-item" data-button="toggleList">Toggle list</button>
@@ -60,6 +59,7 @@
       <div id="moviesView" class="view hidden">
         <div class="search-row">
           <input id="movieSearch" type="text" placeholder="Search movies &amp; series…" autocomplete="off">
+          <button id="catalogPlayer" class="pill">Show player</button>
           <button id="showDownloads" class="pill" aria-controls="downloadsView" aria-expanded="false">Downloads</button>
         </div>
         <div id="movieTabs" class="chips movie-tabs" role="tablist" aria-label="Movies sections">
@@ -129,23 +129,30 @@
           <button id="btnOpenExternal" class="btn primary">VLC mein kholo</button>
         </div>
         <div id="playerBar">
-          <div class="transport">
-          <button id="btnPlay" class="disc" title="Play / Pause (Space)">▶</button>
-          <button id="btnBack10" class="chip-btn step-btn" title="Back 10s (←)">−10</button>
-          <button id="btnFwd10" class="chip-btn step-btn" title="Forward 10s (→)">+10</button>
-          <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Playback position">
-          <span id="timeRead" class="time">0:00 / 0:00</span>
+          <div class="timeline">
+            <span id="elapsedTime" class="time">0:00</span>
+            <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Playback position">
+            <span id="endTime" class="time">0:00</span>
           </div>
-          <div class="player-options">
-          <button id="btnPrev" class="chip-btn" title="Previous episode">Prev</button>
-          <button id="btnNext" class="chip-btn" title="Next episode">Next</button>
-          <button id="btnAudio" class="chip-btn hidden" title="Audio tracks">Audio</button>
-          <button id="btnCC" class="chip-btn" title="English subtitles">CC</button>
-          <button id="btnQuality" class="chip-btn" title="Quality">Quality</button>
-          <button id="btnLive" class="chip-btn hidden" title="Return to live">Go Live</button>
-          <button id="btnRecord" class="chip-btn hidden" title="Record live TV as MP4">Record</button>
-          <button id="btnPiP" class="chip-btn" title="Picture-in-Picture (P)" aria-label="Picture-in-Picture" aria-pressed="false" disabled>PiP</button>
-          <button id="btnFull" class="chip-btn" title="Fullscreen (F)">⛶</button>
+          <div class="control-line">
+            <div class="player-tools">
+              <button id="btnCC" class="chip-btn" type="button" title="Subtitles" aria-label="Subtitles"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3Z"/><path d="M10 9c-4-2-5 8 0 6m8-6c-4-2-5 8 0 6"/></svg></button>
+              <button id="btnQuality" class="chip-btn" type="button" title="Quality" aria-label="Quality"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4m5 0h9M3 18h10m5 0h3M3 12h10m5 0h3M12 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm6 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm0 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z"/></svg><span>Quality</span></button>
+              <button id="btnAudio" class="chip-btn hidden" type="button" title="Audio tracks" aria-label="Audio tracks"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3Zm13 0a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg></button>
+            </div>
+            <div class="transport">
+              <button id="btnBack10" class="chip-btn" type="button" title="Back 10 seconds (←)" aria-label="Back 10 seconds (←)"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a9 9 0 1 1-.5 8M4 3v5h5"/><path d="M8 11l1.5-1v6M13 11c0-2 3.5-2 3.5 0v3c0 2-3.5 2-3.5 0Z" stroke-width="1.3"/></svg></button>
+              <button id="btnPlay" class="disc" type="button" title="Play (Space)" aria-label="Play (Space)"><svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 19 12 8 19Z" fill="currentColor" stroke="none"/></svg><svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v12m8-12v12" stroke-width="4"/></svg></button>
+              <button id="btnFwd10" class="chip-btn" type="button" title="Forward 10 seconds (→)" aria-label="Forward 10 seconds (→)"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 8a9 9 0 1 0 .5 8M20 3v5h-5"/><path d="M8 11l1.5-1v6M13 11c0-2 3.5-2 3.5 0v3c0 2-3.5 2-3.5 0Z" stroke-width="1.3"/></svg></button>
+            </div>
+            <div class="player-options">
+              <button id="btnPrev" class="chip-btn" type="button" title="Previous channel or episode" aria-label="Previous channel or episode"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5v14"/><path d="m18 5-11 7 11 7Z" fill="currentColor" stroke="none"/></svg></button>
+              <button id="btnNext" class="chip-btn" type="button" title="Next channel or episode" aria-label="Next channel or episode"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5v14"/><path d="M6 5l11 7-11 7Z" fill="currentColor" stroke="none"/></svg></button>
+              <button id="btnLive" class="chip-btn hidden" type="button" title="Return to live" aria-label="Return to live">Go Live</button>
+              <button id="btnRecord" class="chip-btn hidden" type="button" title="Record live TV" aria-label="Record live TV"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0Z" fill="currentColor" stroke="none"/></svg></button>
+              <button id="btnPiP" class="chip-btn" type="button" title="Picture-in-picture (P)" aria-label="Picture-in-picture (P)" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2Z"/><path d="M12 11h7v6h-7Z" fill="currentColor" stroke="none"/></svg></button>
+              <button id="btnFull" class="chip-btn" type="button" title="Fullscreen (F)" aria-label="Fullscreen (F)"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg></button>
+            </div>
           </div>
         </div>
         <div id="popupMenu" class="popup hidden"></div>
