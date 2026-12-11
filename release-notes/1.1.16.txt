@@ -1,0 +1,7 @@
+Player
+• The indigo and cyan fullscreen player has an edge-to-edge timeline with elapsed and total time at opposite ends.
+• Captions, quality and available audio tracks are on the left. Play, pause and 10-second skips are in the center. Fullscreen is on the right.
+• Captions and quality open in translucent menus.
+
+Browsing
+• Browse Movies & Series at full width and switch back to the player from the catalogue.

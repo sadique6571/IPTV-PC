@@ -696,6 +696,7 @@ function playSource(url, opts) {
   transcodeAttemptedFor = '';
   mp4TriedUrls = [];
   currentSources = opts.sources || [{ label: 'Auto', url }];
+  if (opts.meta?.kind === 'movie' || opts.meta?.kind === 'download') setCatalogLayout(false);
   current = Object.assign({ kind: 'tv' }, opts.meta || {});
   if (opts.title) current.playLabel = opts.title;
   if (opts.resumeAt) current.resumeAt = opts.resumeAt;
@@ -989,7 +990,9 @@ function updateRecordButton() {
   const available = current?.kind === 'tv' && !ytActive && (liveBuffer || liveAnchor());
   button.classList.toggle('hidden', !available);
   button.disabled = savingRecording || !!liveBuffer && !liveBuffer.result;
-  button.textContent = savingRecording ? 'Saving…' : liveBuffer ? 'Save recording' : 'Record';
+  button.title = savingRecording ? 'Saving recording…' : liveBuffer ? 'Save recording' : 'Record live TV';
+  button.setAttribute('aria-label', button.title);
+  button.classList.toggle('recording', !!liveBuffer?.recording);
 }
 
 function startLiveBuffer(recording = false) {
@@ -1126,9 +1129,11 @@ function updateSeekBar(position = moviePosition()) {
     const percent = Math.max(0, Math.min(1, (position - range[0]) / (range[1] - range[0])));
     $('seek').value = Math.round(percent * 1000);
     $('seek').style.setProperty('--progress', (percent * 100) + '%');
-    $('timeRead').textContent = fmt(Math.max(0, position - range[0])) + ' / ' + fmt(range[1] - range[0]);
+    $('elapsedTime').textContent = fmt(Math.max(0, position - range[0]));
+    $('endTime').textContent = fmt(range[1] - range[0]);
   } else {
-    $('timeRead').textContent = fmt(video.currentTime) + ' / LIVE';
+    $('elapsedTime').textContent = fmt(video.currentTime);
+    $('endTime').textContent = 'LIVE';
   }
 }
 video.addEventListener('timeupdate', () => {
@@ -1152,7 +1157,7 @@ video.addEventListener('loadedmetadata', () => {
   if (!seekPreview) updateSeekBar();
 });
 video.addEventListener('ended', () => {
-  $('btnPlay').textContent = '▶';
+  setPlayButton(false);
   $('bigPlay').classList.remove('hidden');
   if (current && current.kind === 'movie' && current.cwKey) {
     if (current.ep) (state.watchedEpisodes ||= {})[current.cwKey] = true;
@@ -1266,11 +1271,20 @@ function showPlayerBar() {
     }, 3000);
   }
 }
+function setPlayButton(playing) {
+  const button = $('btnPlay');
+  button.classList.toggle('playing', playing);
+  button.title = playing ? 'Pause (Space)' : 'Play (Space)';
+  button.setAttribute('aria-label', button.title);
+}
 function syncPlayerControls() {
-  $('btnPlay').textContent = video.paused ? '▶' : '❚❚';
+  setPlayButton(!video.paused && !video.ended);
   $('bigPlay').classList.toggle('hidden', !video.paused || !current || ytActive);
   const savedVideo = current?.kind === 'download';
-  for (const id of ['btnPrev', 'btnNext', 'btnCC', 'btnQuality']) {
+  for (const id of ['btnPrev', 'btnNext']) {
+    $(id).classList.toggle('hidden', savedVideo || (current?.kind === 'movie' && !current.ep));
+  }
+  for (const id of ['btnCC', 'btnQuality']) {
     $(id).classList.toggle('hidden', savedVideo);
   }
   updateAudioControl();
@@ -1402,8 +1416,23 @@ function togglePopup(owner) {
   if (!same) popupOwner = owner;
   return same;
 }
+function placePlayerMenu() {
+  const menu = $('popupMenu');
+  if (menu.classList.contains('hidden') || !popupOwner) return;
+  const frame = $('playerWrap').getBoundingClientRect();
+  const bar = $('playerBar').getBoundingClientRect();
+  const anchor = $(popupOwner).getBoundingClientRect();
+  const center = anchor.left - frame.left + anchor.width / 2;
+  const left = Math.max(8, Math.min(center - menu.offsetWidth / 2, frame.width - menu.offsetWidth - 8));
+  menu.style.setProperty('--menu-left', left + 'px');
+  menu.style.setProperty('--menu-bottom', Math.max(8, frame.bottom - bar.top + 4) + 'px');
+}
+const playerMenuLayout = new ResizeObserver(placePlayerMenu);
+playerMenuLayout.observe($('playerBar'));
+playerMenuLayout.observe($('playerWrap'));
 function showPopup(menu) {
   menu.classList.remove('hidden');
+  placePlayerMenu();
   menu.querySelector('.p-item')?.focus();
 }
 function updateAudioControl() {
@@ -2245,9 +2274,21 @@ function updateUpNext() {
 }
 
 // ---------- tabs ----------
+function setCatalogLayout(expanded) {
+  $('split').classList.toggle('catalog', expanded);
+  $('catalogPlayer').textContent = expanded ? 'Show player' : 'Expand catalogue';
+  $('catalogPlayer').setAttribute('aria-expanded', String(!expanded));
+}
+$('catalogPlayer').onclick = () => setCatalogLayout(!$('split').classList.contains('catalog'));
 function switchTab(tab) {
+  setCatalogLayout(tab === 'movies' && !['movie', 'download'].includes(current?.kind));
+  if (tab === 'movies' && state.listHidden) setListHidden(false, true);
   focusIndex = tab === 'tv' ? filtered.findIndex(channel => channel.url === current?.channel?.url) : -1;
-  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
+  document.querySelectorAll('.tab').forEach(t => {
+    const active = t.dataset.tab === tab;
+    t.classList.toggle('active', active);
+    t.setAttribute('aria-selected', String(active));
+  });
   $('tvView').classList.toggle('hidden', tab !== 'tv');
   $('moviesView').classList.toggle('hidden', tab !== 'movies');
   state.lastTab = tab;
