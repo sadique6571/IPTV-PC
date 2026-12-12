@@ -1,0 +1,1 @@
+Continue Watching now fits the full poster next to the controls. Narrow windows stack the artwork above the controls to avoid clipping.

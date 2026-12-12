@@ -515,12 +515,11 @@ dialog.dialog::backdrop { background: rgba(6,11,24,.62); backdrop-filter: blur(4
 @container (min-width: 1300px) { #split.catalog .rail-items { --poster-columns: 9; } }
 
 /* The active history entry is the only banner image in the DOM. */
-.watch-hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 16px; background: #090f20; margin-top: 8px; }
-.watch-hero > :is(img,.poster-fallback) { position: absolute; top: 0; right: 0; width: 57%; height: 100%; object-fit: cover; object-position: 50% 23%; z-index: -2; font-size: 80px; }
-.watch-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg,#090f20 43%,#090f20b3 55%,transparent 85%),linear-gradient(0deg,#090f20,transparent 42%); }
-.hero-info { padding: clamp(16px,3cqw,38px); color: white; }
+.watch-hero { position: relative; overflow: hidden; border-radius: 16px; background: radial-gradient(ellipse at 79% 45%,#344560,transparent 49%),linear-gradient(105deg,#090f20 30%,#191932); margin-top: 8px; }
+.watch-hero > :is(img,.poster-fallback) { position: absolute; top: 8px; right: 40px; width: calc(42% - 40px); height: calc(100% - 16px); object-fit: contain; object-position: center; font-size: 64px; }
+.hero-info { width: 58%; padding: clamp(16px,3cqw,38px); color: white; }
 .hero-info strong { color: var(--accent); border-left: 4px solid currentColor; padding-left: 10px; }
-.hero-info h2 { font-size: clamp(23px,3.7cqw,48px); line-height: 1.1; margin: 12px 0 8px; max-width: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hero-info h2 { font-size: clamp(23px,3.7cqw,48px); line-height: 1.1; margin: 12px 0 8px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .hero-meta { font-size: 15px; font-variant-numeric: tabular-nums; }
 .hero-info progress { display: block; margin: 12px 0 18px; width: min(290px,55%); height: 6px; border: none; border-radius: 5px; overflow: hidden; appearance: none; }
 .hero-info progress::-webkit-progress-bar { background: #435065; }
@@ -529,8 +528,8 @@ dialog.dialog::backdrop { background: rgba(6,11,24,.62); backdrop-filter: blur(4
 .hero-actions .btn { background: #11192de6; color: white; min-height: 38px; font-weight: 650; }
 .hero-actions .btn.primary { background: var(--accent); color: #061523; }
 .hero-actions .btn:is(:hover,:focus-visible) { outline: 2px solid white; outline-offset: 1px; }
-@container (max-width: 530px) {
-  .hero-info h2 { max-width: 90%; }
-  .watch-hero::before { background: linear-gradient(90deg,#090f20 43%,#090f2033),linear-gradient(0deg,#090f20,transparent); }
+@container (max-width: 560px) {
+  .watch-hero > :is(img,.poster-fallback) { position: static; display: block; margin: 12px auto 0; width: calc(100% - 84px); height: 156px; }
+  .hero-info { width: 100%; }
   .hero-actions .btn { padding: 5px 9px; }
 }
