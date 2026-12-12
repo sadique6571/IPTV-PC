@@ -114,6 +114,6 @@ jobs:
         run: |
           gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --draft \
             --title "IPTV Desktop $VERSION" --notes-file "release-notes/$VERSION.txt"
-          if [ "$VERSION" = "1.1.20" ]; then
+          if [ "$VERSION" = "1.1.21" ]; then
             gh release edit "v$VERSION" --draft=false
           fi

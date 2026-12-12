@@ -1843,16 +1843,17 @@ function renderContinueWatching() {
   const series = season > 0 && episode > 0;
   const pct = cw.duration > 0 ? Math.min(100, Math.max(0, Math.round(100 * (cw.position || 0) / cw.duration))) : 0;
   const meta = [series && `S${season} · E${episode}`, cw.duration > 0 ?
-    `${pct}% · ${fmt(cw.duration - (cw.position || 0))} left` : fmt(cw.position)].filter(Boolean).join('   ·   ');
+    `${pct}% · ${fmt(cw.duration - (cw.position || 0))} left` : (cw.position ? fmt(cw.position) : '')].filter(Boolean).join('   ·   ');
   list.innerHTML = `<div class="hero-info">
-    <strong>Continue Watching</strong>
+    <strong>Continue Watching${titles.length > 1 ? ' · ' + (index + 1) + ' / ' + titles.length : ''}</strong>
     <h2></h2><div class="hero-meta"></div>
-    <progress aria-label="Watched" value="${pct}" max="100"></progress>
+    ${cw.duration > 0 ? '<progress aria-label="Watched" value="' + pct + '" max="100"></progress>' : ''}
+    </div>
     <div class="hero-actions">
       <button id="heroResume" class="btn primary">▶ ${cw.position ? 'Resume' : 'Play'}</button>
       <button id="heroDetails" class="btn">${series ? 'Episodes' : 'Details'}</button>
       ${titles.length > 1 ? '<button class="btn" id="heroPrev" aria-label="Previous title">‹</button><button class="btn" id="heroNext" aria-label="Next title">›</button>' : ''}
-    </div></div>
+    </div>
     <button id="heroRemove" class="continue-remove">×</button>`;
   const title = list.querySelector('h2');
   title.textContent = title.title = suffix ? cw.title.slice(0, suffix.index) : cw.title;

@@ -1,0 +1,1 @@
+Continue Watching groups the full poster and title on the left, wraps long names, and shows your position in the saved list. Playback controls adapt to the window width.
