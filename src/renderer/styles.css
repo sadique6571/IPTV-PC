@@ -533,3 +533,15 @@ dialog.dialog::backdrop { background: rgba(6,11,24,.62); backdrop-filter: blur(4
   .hero-info { width: 100%; }
   .hero-actions .btn { padding: 5px 9px; }
 }
+
+/* Keep the series artwork still as the episode list scrolls. */
+#detailsView:has(.ep-grid) {
+  background: linear-gradient(105deg,rgba(6,12,28,.88),rgba(6,12,28,.64)),
+    var(--series-art,none) center 16% / cover no-repeat #090f20;
+  border-radius: 12px;
+}
+#detailsView:has(.ep-grid) .d-meta { color: #e2e8f2; }
+#detailsView:has(.ep-grid) .d-poster { object-fit: contain; }
+#detailsView .ep-btn:not(.current) { background: rgba(11,19,39,.82); border-color: #ffffff35; }
+#detailsView .ep-btn:is(:focus-visible,:hover) { outline: 2px solid var(--accent); outline-offset: 1px; }
+#detailsView .ep-btn.current { color: #041322; }

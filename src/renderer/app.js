@@ -1988,6 +1988,14 @@ function renderDetails(d, resume) {
   const seasons = d.seasons || [];
   const season = seasons.find((s) => s.number === selectedSeason) || seasons[0];
   const eps = (season && season.episodes) || [];
+  dv.style.removeProperty('--series-art');
+  if (isSeries && d.poster) {
+    try {
+      const poster = new URL(d.poster, document.baseURI);
+      if (['http:', 'https:', 'file:', 'data:'].includes(poster.protocol))
+        dv.style.setProperty('--series-art', 'url(' + JSON.stringify(poster.href) + ')');
+    } catch { /* Keep the dark details surface when artwork is unavailable. */ }
+  }
   dv.innerHTML = `
     <div class="d-head">
       ${d.poster ? `<img class="d-poster" src="${esc(d.poster)}" alt="">` : ''}
