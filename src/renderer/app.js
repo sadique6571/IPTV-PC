@@ -1817,55 +1817,79 @@ async function loadMovieHome() {
     if (activeMovieSection !== 'Home') renderMovieSection();
   }
 }
+let heroSubject = null;
+let heroNewest = null;
 function renderContinueWatching() {
   const entries = Object.entries(state.continueWatching || {})
     .sort(([, a], [, b]) => (b.updatedAt || 0) - (a.updatedAt || 0));
   const row = $('continueRow');
   const list = $('continueList');
-  if (!entries.length) { row.classList.add('hidden'); return; }
-  row.classList.remove('hidden');
-  list.innerHTML = '';
-  const shown = new Set();
-  entries.forEach(([key, cw]) => {
-    if (shown.has(cw.subjectId)) return;
-    shown.add(cw.subjectId);
-    const card = document.createElement('button');
-    card.className = 'card';
-    const pct = cw.duration ? Math.round((cw.position / cw.duration) * 100) : 0;
-    card.dataset.subject = cw.subjectId;
-    card.title = cw.title;
-    card.innerHTML = `<div class="ctitle">${esc(cw.title)}</div><div class="cmeta">${fmt(cw.position)} / ${fmt(cw.duration)} · ${pct}%</div>`;
-    card.prepend(posterFor(cw.title, cw.poster));
-    card.append(movieQualityBadge(cw.subjectId));
-    card.onclick = () => openDetails(cw.subjectId, { resume: cw });
-    const entry = document.createElement('div');
-    entry.className = 'continue-entry';
-    const remove = document.createElement('button');
-    remove.className = 'continue-remove';
-    remove.textContent = '×';
-    remove.setAttribute('aria-label', 'Remove ' + cw.title + ' from Continue Watching');
-    const askRemove = () => {
-      const dialog = $('removeContinue');
-      $('removeContinueTitle').textContent = cw.title;
-      dialog.returnValue = 'cancel';
-      dialog.onclose = () => {
-        if (dialog.returnValue !== 'remove') return;
-        for (const [episodeKey, progress] of entries) {
-          if (progress.subjectId !== cw.subjectId) continue;
-          if (current?.cwKey === episodeKey) suppressedProgress = episodeKey;
-          if (progress.duration && !state.episodePercent?.[episodeKey]) (state.episodePercent ||= {})[episodeKey] = Math.floor(100 * progress.position / progress.duration);
-          delete state.continueWatching[episodeKey];
-        }
-        saveStateSoon();
-        renderContinueWatching();
-      };
-      dialog.showModal();
-    };
-    remove.onclick = askRemove;
-    card.oncontextmenu = event => { event.preventDefault(); askRemove(); };
-    entry.append(card, remove);
-    list.appendChild(entry);
+  const seen = new Set();
+  const titles = entries.map(([, cw]) => cw).filter(cw => {
+    if (!cw.subjectId || seen.has(cw.subjectId)) return false;
+    seen.add(cw.subjectId);
+    return true;
   });
+  row.classList.toggle('hidden', !titles.length);
+  if (!titles.length) { list.replaceChildren(); heroSubject = heroNewest = null; return; }
+  if (heroNewest !== titles[0].subjectId) heroSubject = heroNewest = titles[0].subjectId;
+  const index = Math.max(0, titles.findIndex(item => item.subjectId === heroSubject));
+  const cw = titles[index];
+  heroSubject = cw.subjectId;
+  const focus = list.contains(document.activeElement) ? document.activeElement.id : '';
+  const suffix = /\s+S(\d+)\s+E(\d+)$/i.exec(cw.title);
+  const season = cw.season || Number(suffix?.[1]);
+  const episode = cw.episode || Number(suffix?.[2]);
+  const series = season > 0 && episode > 0;
+  const pct = cw.duration > 0 ? Math.min(100, Math.max(0, Math.round(100 * (cw.position || 0) / cw.duration))) : 0;
+  const meta = [series && `S${season} · E${episode}`, cw.duration > 0 ?
+    `${pct}% · ${fmt(cw.duration - (cw.position || 0))} left` : fmt(cw.position)].filter(Boolean).join('   ·   ');
+  list.innerHTML = `<div class="hero-info">
+    <strong>Continue Watching</strong>
+    <h2></h2><div class="hero-meta"></div>
+    <progress aria-label="Watched" value="${pct}" max="100"></progress>
+    <div class="hero-actions">
+      <button id="heroResume" class="btn primary">▶ ${cw.position ? 'Resume' : 'Play'}</button>
+      <button id="heroDetails" class="btn">${series ? 'Episodes' : 'Details'}</button>
+      ${titles.length > 1 ? '<button class="btn" id="heroPrev" aria-label="Previous title">‹</button><button class="btn" id="heroNext" aria-label="Next title">›</button>' : ''}
+    </div></div>
+    <button id="heroRemove" class="continue-remove">×</button>`;
+  const title = list.querySelector('h2');
+  title.textContent = title.title = suffix ? cw.title.slice(0, suffix.index) : cw.title;
+  list.querySelector('.hero-meta').textContent = meta;
+  list.prepend(posterFor(cw.title, cw.poster));
+  $('heroResume').onclick = () => openDetails(cw.subjectId, {resume: cw, autoplay: true});
+  $('heroDetails').onclick = () => openDetails(cw.subjectId, {resume: cw, episodes: series});
+  if (titles.length > 1) {
+    const move = delta => {
+      heroSubject = titles[(index + delta + titles.length) % titles.length].subjectId;
+      renderContinueWatching();
+    };
+    $('heroPrev').onclick = () => move(-1);
+    $('heroNext').onclick = () => move(1);
+  }
+  const remove = $('heroRemove');
+  remove.setAttribute('aria-label', 'Remove ' + cw.title + ' from Continue Watching');
+  const askRemove = () => {
+    const dialog = $('removeContinue');
+    $('removeContinueTitle').textContent = cw.title;
+    dialog.returnValue = 'cancel';
+    dialog.onclose = () => {
+      if (dialog.returnValue !== 'remove') return;
+      for (const [episodeKey, progress] of entries) {
+        if (progress.subjectId !== cw.subjectId) continue;
+        if (current?.cwKey === episodeKey) suppressedProgress = episodeKey;
+        if (progress.duration && !state.episodePercent?.[episodeKey]) (state.episodePercent ||= {})[episodeKey] = Math.floor(100 * progress.position / progress.duration);
+        delete state.continueWatching[episodeKey];
+      }
+      saveStateSoon();
+      renderContinueWatching();
+    };
+    dialog.showModal();
+  };
+  remove.onclick = askRemove;
+  list.oncontextmenu = event => { event.preventDefault(); askRemove(); };
+  if (focus) ($(focus) || $('heroResume')).focus({preventScroll:true});
 }
 let searchTimer = 0;
 let searchRequest = 0;
@@ -1918,7 +1942,7 @@ async function runMovieSearch() {
 async function openDetails(subjectId, opts) {
   searchRequest++;
   clearTimeout(searchTimer);
-  if (document.activeElement?.closest('.card')) browseOrigin = document.activeElement;
+  if (document.activeElement?.closest('.card, #continueList')) browseOrigin = document.activeElement;
   $('movieGrid').classList.add('hidden');
   const request = ++detailsRequest;
   currentDetails = null;
@@ -1939,6 +1963,12 @@ async function openDetails(subjectId, opts) {
     const savedSeason = resume?.season || Number(resume?.title?.match(/ S(\d+) E\d+$/)?.[1]);
     selectedSeason = d.seasons?.some(s => s.number === savedSeason) ? savedSeason : d.seasons?.[0]?.number || 1;
     renderDetails(d, resume);
+    if (opts.autoplay) { $('dPlay').click(); return; }
+    if (opts.episodes) {
+      const selected = [...dv.querySelectorAll('[data-ep]')].find(b => Number(b.dataset.ep) === resume?.episode);
+      (selected || dv.querySelector('[data-ep]') || $('dPlay')).focus();
+      return;
+    }
     if (document.activeElement === document.body || document.activeElement === browseOrigin) $('dPlay').focus();
   } catch (e) {
     if (request === detailsRequest) showDetailsError(e.message, subjectId, opts);
@@ -2000,7 +2030,7 @@ function renderDetails(d, resume) {
   dv.querySelector('#dPlay').onclick = () => {
     if (isSeries) {
       const match = /\sS(\d+)\sE(\d+)$/i.exec(resume?.title || '');
-      playEpisode(d, match ? Number(match[1]) : selectedSeason, match ? Number(match[2]) : eps[0]?.number || 1, resume);
+      playEpisode(d, resume?.season || Number(match?.[1]) || selectedSeason, resume?.episode || Number(match?.[2]) || eps[0]?.number || 1, resume);
     }
     else playEpisode(d, 0, 0, resume);
   };
@@ -2175,7 +2205,7 @@ function backToMoviesHome() {
   $('movieResults').classList.toggle('hidden', !showResults);
   $('moviesHome').classList.toggle('hidden', Boolean(showResults) || activeMovieSection !== 'Home');
   $('movieGrid').classList.toggle('hidden', Boolean(showResults) || activeMovieSection === 'Home');
-  const target = browseOrigin?.isConnected ? browseOrigin : [...document.querySelectorAll('.card')]
+  const target = browseOrigin?.isConnected ? browseOrigin : browseOrigin?.id?.startsWith("hero") ? $(browseOrigin.id) : [...document.querySelectorAll('.card')]
     .find(card => card.dataset.subject === browseOrigin?.dataset.subject && card.offsetWidth);
   target?.focus();
   currentDetails = null;
